@@ -79,7 +79,9 @@ class BackendTests(unittest.TestCase):
 
     def test_child_process_inherits_backend_without_importing_torch(self):
         config.configure_custom_all_reduce_backend('aiter')
-        result = subprocess.check_output([sys.executable,'-c','from hcu_sglang.config import custom_all_reduce_backend;import sys;print(custom_all_reduce_backend(),"torch" in sys.modules)'],text=True)
+        source_root = os.path.dirname(os.path.dirname(config.__file__))
+        code = f'import sys;sys.path.insert(0,{source_root!r});from hcu_sglang.config import custom_all_reduce_backend;print(custom_all_reduce_backend(),"torch" in sys.modules)'
+        result = subprocess.check_output([sys.executable,'-S','-c',code],text=True)
         self.assertEqual(result.strip(), 'aiter False')
 
     def test_normalization_disable_wins_and_legacy_auto_promotes(self):
@@ -119,6 +121,15 @@ class BackendTests(unittest.TestCase):
         group = self.create_group('off')
         self.assertIsNone(group.ca_comm);self.assertIsNone(group.qr_comm)
         dispatch.assert_not_called();ctor.assert_not_called();qr.assert_not_called()
+
+    def test_current_constructor_positional_abi_preserves_broadcaster_and_name(self):
+        self.fixture()
+        with patch('sglang.srt.distributed.device_communicators.shm_broadcast.MessageQueue.create_from_process_group') as broadcaster:
+            group = C.P.GroupCoordinator([[0, 1]], 0, 'nccl', False, False, False, False, False, False, False, 'positional-abi')
+        self.assertFalse(group.use_message_queue_broadcaster)
+        self.assertTrue(group.unique_name.startswith('positional-abi'))
+        self.assertIsNone(group.npu_communicator)
+        broadcaster.assert_not_called()
 
     def test_strict_fabric_rethrows_original_construction_error(self):
         error = RuntimeError('fabric topology admission failure')

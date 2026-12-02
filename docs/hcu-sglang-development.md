@@ -6191,3 +6191,49 @@ SGLang v0.5.22 基线为 `baa9bef`，adapter 为 `692a210`，plugin 基线为 `3
 小模型执行暴露并修复已有 wrapper 对 0.5.23 的 NPU 导入、Indexer config、TopK SharedExpertsConfig/runner 绑定、KVConfigurator draft layout、缓存 gate/validator、RoPE FP32 缓存、LM-head out 和 ScheduleBatch 快照接口差异。缓存树与调度快照沿用当前原生实现，再扩展插件所需过滤/状态。新增针对各接口及数值/状态的回归，避免只凭注册数量判定模型可运行。
 
 具体验证、可重放命令、失败 MoE 配置与未验收范围统一见 [GLM5.4 接入记录](glm54-hcu-adaptation.md)。本轮用户明确完整 checkpoint 稍后测试；MTP、多模态、并行、Hybrid SWA 容量优化和性能未验收，不能据局部 Graph 或小型合成 checkpoint 宣称完整模型精度/吞吐通过。新分支基于已推送的 0.5.23 兼容提交 `28a27a7`，不改写历史合同；本次仅执行自查，未产生独立 reviewer 或正式 Flow 验收。
+
+## 2026-12-02 GLM5.4 单机 TP8 启动脚本
+
+新增 `examples/glm54-fp8/launch_tp8.sh`，沿用全局 SGLang 0.5.23/plugin 安装入口。TP8/EP1、text-only、BF16 KV、AITER MoE、NCCL all-reduce，关闭 MTP 和 Graph。按用户最新要求，模型路径、卡号、Python、端口和全部参数已按实际值直接写入本机脚本，不再引用 `.env`、变量或 `$@`；此前 `.env` 和脱敏模板不再参与启动。保留环境设置与一条 `exec` 命令，没有判断、打印、卡号校验、DRY_RUN 或日志包装。
+
+本次仅执行 `bash -n` 静态语法检查并核对脚本不含变量引用，不运行脚本、不导入 HCU/PyTorch、不启动服务。此前版本的 dry-run 不作为当前检查结果。参数与使用方式见 [GLM5.4 接入记录](glm54-hcu-adaptation.md#单机-8-卡服务脚本)。无运行时 Hook 修改，TP8 仍未验收。脚本仅本地保存，未上传或推送。
+
+导览重建和 --check、L0 通过；浏览器 file: 预览此前已被 URL 安全策略拒绝，本轮不重试或绕过，桌面/窄屏截图验收未执行。
+
+## 2026-12-02 GLM5.4 启动脚本指定插件源码
+
+按用户要求，在 TP8 脚本清除旧环境覆盖之后新增固定 `PYTHONPATH`，指向其选定的共享 plugin 工作树。继续使用已安装 distribution 的 `hcu` 入口元数据，运行时 Python 实现优先来自该源码目录；不改动模型参数、Hook 或 kernel。共享源码改动影响后续启动的新进程，历史清空 `PYTHONPATH` 的 wheel 验收不视为本次源码启动验收。
+
+本次修改范围为启动脚本、使用说明及本记录；远端安装/加载结果另存节点部署证据。脚本仅做 Bash 语法检查，不执行 8 卡服务。导览截图验收沿用上节已记录的策略阻断，不重试或绕过。
+
+脚本已同步用户指定的共享工作树，远端 Bash 语法及两端 SHA-256 核对通过。NMZ-18 按用户审阅的流程完成四包全局升级；wheel 的 783/783 Hook、19 项定向回归与原生扩展检查通过，指定源码 `PYTHONPATH` 的独立新进程加载同样达到 783/783 Hook。wheel 与安装文件严格逐字节核对，源码另按已审计的 CRLF/LF 差异归一化比较，未修改来源来迎合检查。首次换行校验中止和第二次探针缺 checkpoint 环境导致的跳过记录均保留，最终 19 项零失败、零跳过。未启动完整模型或 TP8 服务，不新增完整模型质量/性能结论；本轮未提交或推送 Git。
+
+## 2026-12-02 GLM5.4 TP8 通信组构造兼容修复与固定配方冒烟
+
+用户随后授权在 NMZ-16 启动完整 TP8 服务，指定节点实际脚本为其 bench 目录的 `start_tp8.sh`，并要求 `tee` 保存日志。等待用户指定保留的现有任务释放全部 8 卡后发起启动。首轮因 detached Docker exec 的输出管道产生 SIGPIPE，启动包装器改为显式重定向到每次尝试的独立文件；服务脚本保留终端输出与日志文件双写。
+
+第二轮实际进入 TP8 初始化，暴露 `distributed_backend.py` 仍沿用旧版 `use_npu_communicator` 构造参数及已删除模块路径。对照固定 0.5.23 的原生 `GroupCoordinator`，移除过时参数、调用点和 NPU 创建分支，保留本仓 `distributed_methods` 所读取的空 NPU communicator 属性。新增从公共构造器按原生位置参数进入的回归，核对 message queue 标志和组名，避免仅绕过导入而保留 ABI 错位。子进程配置回归使用 `-S` 和明确源码路径，隔离容器启动钩子预导入 Torch 对该测试前提的影响。
+
+提交范围为上述运行时文件、`tests/runtime/distributed_backend.py` 及本记录；不修改 kernel、adapter 或官方 SGLang。通过用户指定的源码 `PYTHONPATH` 验证，已安装 dev79 wheel 保持原件，本次源码补丁不冒充已打入该 wheel。旧 19 项小规模和 NMZ-18 安装结果保留原时间/字节身份；本次完整 TP8 的实际范围单独记录如下。
+
+本次 14 项通信组回归已在目标容器通过，包含原生位置参数构造、各 custom AR 选择、显式关闭与非 HCU 回退；昂贵通信组和设备分配使用既有 fixture，该组测试本身不视为 TP8 硬件验证。L0、导览构建/快照和 `git diff --check` 通过。完整服务重试前资源再次被用户选择保留的现有任务占用，资源检查拒绝新尝试；用户选择等待，未停止该任务。
+
+资源再次释放后于北京时间 17:20:21 发起第三次实际启动，完整权重加载与 TP8 通信初始化通过，17:38:17 就绪。固定 TP8/EP1/PP1/DP1、DSA/AITER MoE、BF16 KV 配方下，3 个短请求及 2 个 157-token SSE 请求均正确并正常结束，重复长输入命中 128-token 前缀缓存；最终仍健康并保留服务运行。具体验收与限制见 [完整 TP8 冒烟](glm54-hcu-adaptation.md#nmz-16-完整-tp8-固定配方冒烟2026-12-02)。预热中的 allocator OOM 分配警告保留，未据这 5 个请求声明并发、满上下文、长期稳定性、完整准确率或性能通过；本次未提交或推送源码补丁。
+
+## 2026-12-02 GLM5.4 AITER 延迟重排与循环参数共享
+
+用户放开上下文并指定 prefill 8192、最大运行请求 64 后，服务自动 KV 容量增加；预热失败的现场暴露 indexer 临时缓冲与 MoE 延迟重排峰值。已有 loader 后处理重绑不能覆盖 AITER 在首个 forward 中替换 `w13_weight` / `w2_weight` 的行为：循环层别名仍持有旧参数，会再次重排并产生额外存储。这是 plugin 自有共享状态与自有 AITER 路由的组合契约问题；official、adapter 和 kernel 保持原版本。
+
+本次修改 `models/glm_loop/sharing.py`、`layers/moe/aiter_w4a8.py` 与 `tests/runtime/glm_loop.py`。loader 完成共享重绑时为共享 MoE 模块登记弱引用组，AITER 延迟重排后将同一个新 Parameter 和 layout 标志同步给该组。不共享 Module，保留既有执行层、KV 与索引器状态归属；非循环模块不登记该组，沿用原行为。
+
+回归覆盖 FP8/INT8 两条 W8A8 分支、owner 或后轮先调用、三个共享执行层、重排只执行一次、原存储可释放，以及后续不接受错误布局的配置。测试仅替代昂贵的 shuffle 数学，以真实 quant-info 生产/权重消费者验证共享契约；不能代替 vendor kernel 数值或完整模型精度结论。修复前该回归的四个子场景全部失败，证据保存在任务私有 `precise/logs/alias-regression-before.log`。首次修复后测试中的 mock 调用历史额外持有原 Tensor，已清除 mock 历史后再验证释放；这次修正仅影响 fixture。最终 20 项 GLM 回归全部通过、零跳过，包含既有 GPU/Graph 和真实 Channel-FP8 MLA 投影；新增别名回归仍是 CPU 共享契约。L0 与导览快照检查通过。未提交或推送。
+
+完整服务 attempt-07 于 19:28:58 就绪；实际接口确认上下文 1048576、prefill 8192、最大运行请求 64，自动物理 KV 容量为 173440 token。新的算术请求正确并正常 stop；输入 logprob 小请求也验证通过。已有 0.25 GiB indexer 临时缓冲设置与 `mem-fraction-static=0.80` 保留，预热仍记录 allocator 分配重试警告。固定子集评测已开始；完整 1M 输入、64 请求压测、全部 MoE shape 的数值/Graph 与最终精度未验收，不用就绪或 CPU 别名测试替代这些结论。对应流程与边界见 [扩大配置后的评测](glm54-hcu-adaptation.md#扩大配置后的固定子集评测2026-12-02)。
+
+## 2026-12-02 GLM5.4 dev80 制品交付
+
+用户要求提交已验证的修复、构建新版 plugin、汇总配套 wheel，并提供不依赖开发节点状态的部署文档。版本由 dev79 升为 `0.3.2.dev80`；提交范围为通信组构造兼容、MoE 重排后的共享参数同步、对应回归、启动示例和开发记录。adapter、kernel 与官方 SGLang 源码未修改，配套制品仍分别固定到 adapter `cf9ca3787ba5f916f00c7ab7f1ff93b519ed26b5` 与 SGLang `297e54fd105e974cdf401e5b4d20253a22c16f90`。
+
+启动示例改为安装包模式，使用通用容器挂载目录、1M 配置上限、8192 prefill、64 最大运行请求及 `tee` 日志。实际开发节点的 bench 脚本不随交付文档修改，服务保持用户要求的停止状态。部署文档主流程写源码编译安装，另给随附四个 wheel 的安装捷径；三仓分支、精确提交、制品哈希和新包实际检查结果保存在交付目录。
+
+已完成的 14 项通信组和 20 项 GLM 回归、完整 TP8 启动与部分固定子集结果按原始时间和源码身份保留，不记作新 wheel 本次验证。新版从本次提交的 archive 构建并做隔离检查；实际结果另以交付验证记录为准。本轮不重新启动模型服务、不执行后续评测，不将打包成功当成完整模型精度验收。导览 file: 预览此前被 URL 安全策略拒绝，桌面/窄屏截图仍未验收，不绕过该限制。

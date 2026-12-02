@@ -1,6 +1,6 @@
 # GLM5.4 LoopLM 的 HCU 接入与验证
 
-> **本文用途**：记录 SGLang 0.5.23 下 GLM5.4 的模型接入、权重与状态契约、实际验证范围。该分支先完成 `language_model_only=true` 的小规模验证，完整 checkpoint 和多卡验收后续执行。
+> **本文用途**：记录 SGLang 0.5.23 下 GLM5.4 的模型接入、权重与状态契约、实际验证范围。已完成小规模验证与完整 checkpoint 的 TP8 启动和部分固定子集评测；各项结论以对应版本和范围为准。
 
 ## 输入与实现边界
 
@@ -46,6 +46,20 @@ python3 tests/runtime/glm_loop_engine.py --output-dir "$VALIDATION_ROOT/tiny-cha
 
 `HCU_PLUGIN_RUN_GPU_TESTS` 未显式启用时，GPU 用例跳过，不能记作 GPU 验证通过。正式安装后的服务不依赖源码 `PYTHONPATH`；候选源码测试必须核对其模块来源，避免实际读到已安装的旧 plugin。
 
+## 单机 8 卡服务脚本
+
+启动入口为 [launch_tp8.sh](../examples/glm54-fp8/launch_tp8.sh)。按 [hcu-plugin-install](../skills/hcu-plugin-install/SKILL.md) 的入口约定，在已安装 SGLang 0.5.23 和本轮 plugin 的 HCU 容器内执行。按用户要求，模型路径、8 个卡号、Python、端口及所有启动参数均直接填入脚本；不读取 `.env`，不使用变量或追加参数。
+
+dev80 交付脚本清除源码 `PYTHONPATH`，使用已安装的新版 plugin。模型挂载到 `/models/GLM-5.4-1119-Channel-FP8`，部署目录挂载到 `/workspace/glm54-deploy`；不依赖开发机路径。此前按用户要求指定共享源码的启动方式保留在历史开发记录，其验证不能直接作为新 wheel 的加载证据。
+
+```bash
+bash examples/glm54-fp8/launch_tp8.sh
+```
+
+脚本为 TP8、EP1、PP1、DP1、attention CP1，BF16 KV、text-only、page size 64、上下文 1048576、prefill chunk 8192、最大运行请求 64、静态显存比例 0.80、AITER MoE、NCCL all-reduce；总 KV 容量由框架自动预算，indexer workspace 为 0.25 GiB。关闭 shared-expert fusion 与 CUDA Graph，不启用 MTP。权重量化由 checkpoint 的 compressed-tensors 配置决定，模型仍要求 Top-K=2048、index_kpool=1。监听 `0.0.0.0:30000`，日志通过 `tee -a` 保存到部署目录。配置 1M 上下文不是完整 1M 输入的容量承诺。
+
+脚本没有条件判断、卡号检查、命令打印或 DRY_RUN；运行即启动服务。当前交付只调整挂载路径和源码覆盖，模型参数来自已执行的 TP8 配方。完整 TP8 的历史源码验证见文末；新 wheel 的构建与隔离加载结果单独记录。满上下文、64 并发负载和性能仍未验收。
+
 ## 验证记录（2026-12-02）
 
 固定环境为 DTK 26.10、gfx938、Python 3.12.12、HIP Torch `2.13.0+dtk2610.2611161236.g6ac259`、Triton `3.7.0+dtk2610.torch2130.2611112110.g9fffd4`、Transformers `5.19.0`。测试使用用户任务选定的空闲 HCU，不停止其他进程。
@@ -86,3 +100,37 @@ RoPE 的 HIP JIT 路径保留 FP32 sin/cos 缓存，显式 LightOp 分支继续�
 清空 `PYTHONPATH` 后，新进程从 `/usr/local/lib/python3.12/site-packages/hcu_sglang` 加载，783/783 Hook 与 19 项回归均通过、无跳过；同一小模型生成、128-token prefix 命中、logprob 一致性与 6 次双 bank dispatch trace 也通过。全局结果为 `global-validation-result.json`、`global-tiny-channel-fp8-final/result.json`、`installed-versions.json` 和 `wheel-manifest.json`，位于任务证据目录，原始日志与 trace 不纳入 Git。最终打包只清理了两个源码文件末尾多余空行，已核验 AST 不变，并对最终 wheel 再次执行同范围全局复验。
 
 旧 plugin 文件/metadata 已备份，旧 dev78 wheel 保留为安装回退；回退只恢复此前 0.5.23 插件兼容基线，不提供本轮 GLM5.4 模型入口。本轮没有启动持久服务或更改其他节点的软件。
+
+## NMZ-16 完整 TP8 固定配方冒烟（2026-12-02）
+
+本节为用户后续授权的完整模型验证，区别于以上小规模与 wheel 安装阶段。实际从用户指定的共享源码工作树加载 plugin，保留已安装 dev79 的入口元数据。启动时修复 `distributed_backend.py` 的旧 NPU 参数与导入，使通信组构造 ABI 对齐固定 0.5.23；14 项相关回归通过。官方 SGLang、adapter 与 kernel 未修改，已安装 wheel 未重建，本次源码补丁未提交。
+
+固定配方为 TP8/EP1/PP1/DP1、text-only、AITER MoE、BF16 KV、DSA、总缓存 8192 token、上下文配置 4096，关闭 CUDA Graph。完整 142 个权重分片加载完成，日志所列各 rank 权重内存约 90.17 GB，BF16 KV 池约 0.98 GB；北京时间 17:38:17 就绪。该数据来自实际日志，不作为其他配置容量估计。
+
+| 验证项 | 本次结果 |
+| --- | --- |
+| 健康与模型身份 | `/health` 为 200，`/v1/models` 返回本次模型名 |
+| 短请求 | 算术冷/重复请求均返回 `2`；中文首都问题返回 `北京` |
+| SSE 与长于窗口的输入 | 两次 157-token 输入均流式返回 `HCU54`，正常 `[DONE]` 和 `stop` |
+| 前缀复用 | 重复请求日志记录命中 128-token 前缀缓存，最终答案一致 |
+| 服务状态 | 最终采样仍健康，按用户要求保留运行 |
+
+预热中存在 allocator OOM 分配警告，随后完成预热并通过这 5 个功能请求；本次不认定满上下文、并发负载、长期稳定性、完整准确率或性能通过。早期 SIGPIPE 和 NPU 导入失败、两轮资源等待均保留原始证据，不用最终成功覆盖历史失败。
+
+原始请求、响应、SSE、实际配置、源补丁和日志在本次私有 bench 证据目录保存，`service-summary.json` 为汇总；节点实际位置由工程环境记录提供。源码模式与此前 wheel 字节身份分别记录，不将本次 TP8 结果归入未包含该通信组修复的 wheel。
+
+## 扩大配置后的固定子集评测（2026-12-02）
+
+用户指定模型上下文上限 1048576、prefill 8192 和最大运行请求 64。新增配置预热先在 indexer 临时缓冲申请处失败，降低物理 KV 占比与缓冲大小后，进一步暴露 AITER 首次 forward 重排替换 Parameter 后的循环别名断开。修复与验证步骤见 [开发记录](hcu-sglang-development.md#2026-12-02-glm54-aiter-延迟重排与循环参数共享)。仅同步重排后的权重对象和布局标志，不改变权重量化格式、scale、Top-K、双 bank softmax 或 KV 契约。
+
+| 分支或检查 | 本轮证据与边界 |
+| --- | --- |
+| AITER W8A8 FP8/INT8 延迟重排 | 原生 quant-info → 自有 AITER 权重消费者；CPU 回归覆盖首轮/后轮先执行及三个执行层，Parameter 身份一致、两份权重各重排一次、原存储释放。shuffle 数学使用替身，不作为 vendor 数值对拍 |
+| 已有 GLM 数值/状态测试 | 20 项零失败、零跳过，包含现有 GPU/Graph 和真实 checkpoint Channel-FP8 MLA 投影；不扩展为完整 MoE shape 覆盖 |
+| 本次完整 TP8 | attempt-07 于 19:28:58 就绪，新算术请求正确正常 stop，实际参数核对通过；物理 KV 173440 token / 20.601 GiB，逻辑 1M 上限不代表单次完整 1M 输入可运行 |
+| 固定子集 | GSM8K / HumanEval / MATH-500 Level 3 各 100，AA-LCR 30，WikiText v2 test 62 个文档；官方源 revision、样本 ID、哈希、请求与响应保存在任务私有评测目录 |
+| NV 参考 | 缺原始配置、样本 ID、运行库哈希与 judge，用户授权先做非配对参考；不能据分数差异作 kernel 精度归因 |
+
+OpenCompass 0.5.5 安装在独立 CPU 评测环境，服务的 HCU Torch 与 Transformers 保持原版本。生成使用 temperature=0、top_p=1、seed=31、reasoning_effort=low、每题一次、最大输出 32768 token；输入不截断。原始 content 保留，评分按固定后处理移除最后一个闭合 `</think>` 之前的推理。AA-LCR 按用户选择仅生成答案，待统一 judge 后评分；HumanEval 在无网络、无 GPU、只读、受 CPU/内存/PID 限制的容器内评分，正负控制验证通过。WikiText 用原生输入 logprob 衔接固定 lm-eval v2 的预处理和 word/byte 聚合，小请求输运已验证。
+
+本轮评测随后按用户要求停止并关闭服务。固定 100 道 MATH-500 Level 3 题的原生得分为 96%，GSM8K 原生得分为 90%；这两项均完整保存。GSM8K 未命中项的提取差异仅作补充诊断，不改写原生分数。HumanEval 未完成，AA-LCR 尚未生成；WikiText 的前缀长度探针仍有待归因差异，不作精度对齐结论。NV 缺少同样本与同评分配置，以上仅为非配对参考。预热仍有 allocator OOM 重试警告；64 请求负载、完整 1M 输入、长期稳定性及完整模型数值对齐均待后续专项验证。

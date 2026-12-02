@@ -327,6 +327,12 @@ def _get_w8a8_weights_for_solution(quant_info, moe_config):
             else "_aiter_w8a8_int8"
         )
         setattr(layer, f"{prefix}_moe_c_weight_layout", True)
+        for reference in getattr(layer, "_hcu_shared_moe_aliases", ()):
+            peer = reference()
+            if peer is not None and peer is not layer:
+                peer.w13_weight = layer.w13_weight
+                peer.w2_weight = layer.w2_weight
+                setattr(peer, f"{prefix}_moe_c_weight_layout", True)
         w13_weight = layer.w13_weight
         w2_weight = layer.w2_weight
     quant_info.w13_weight = w13_weight

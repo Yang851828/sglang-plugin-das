@@ -26,7 +26,6 @@ def coordinator_init(
     use_torch_symm_mem_all_reduce: bool,
     use_hpu_communicator: bool,
     use_xpu_communicator: bool,
-    use_npu_communicator: bool,
     use_message_queue_broadcaster: bool = False,
     group_name: P.Optional[str] = None,
     gloo_timeout: P.timedelta = P.timedelta(seconds=120 * 60),
@@ -165,7 +164,7 @@ def coordinator_init(
     self.use_torch_symm_mem_all_reduce = use_torch_symm_mem_all_reduce
     self.use_hpu_communicator = use_hpu_communicator
     self.use_xpu_communicator = use_xpu_communicator
-    self.use_npu_communicator = use_npu_communicator
+    self.use_npu_communicator = False
     self.use_message_queue_broadcaster = use_message_queue_broadcaster
 
     # Lazy import to avoid documentation build error
@@ -359,11 +358,6 @@ def coordinator_init(
         self.xpu_communicator = XpuCommunicator(group=self.device_group)
 
     self.npu_communicator = None
-    if use_npu_communicator and self.world_size > 1:
-        from sglang.srt.distributed.device_communicators.npu_communicator import (
-            NpuCommunicator,
-        )
-        self.npu_communicator = NpuCommunicator(group=self.device_group)
 
     # Create message queue
     from sglang.srt.distributed.device_communicators.shm_broadcast import (
@@ -395,7 +389,6 @@ def init_world_group(
         use_torch_symm_mem_all_reduce=False,
         use_hpu_communicator=False,
         use_xpu_communicator=False,
-        use_npu_communicator=False,
         group_name="world",
         recovered_rank=recovered_rank,
         max_world_size=max_world_size,
@@ -443,7 +436,6 @@ def init_model_parallel_group(
         use_torch_symm_mem_all_reduce=use_torch_symm_mem_allreduce,
         use_hpu_communicator=True,
         use_xpu_communicator=True,
-        use_npu_communicator=True,
         use_message_queue_broadcaster=use_message_queue_broadcaster,
         group_name=group_name,
         recovered_rank=recovered_rank,

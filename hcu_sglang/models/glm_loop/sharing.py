@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import re
+import weakref
 from typing import Iterable, Iterator, List, Optional, Tuple
 
 import torch
@@ -306,6 +307,14 @@ class GlmLoopSharedSlots:
                 _mirror_changed_attributes(
                     dst.quant_method, src.quant_method, method_state
                 )
+                if hasattr(src, "w13_weight") and hasattr(src, "w2_weight"):
+                    peers = [entry() for entry in getattr(src, "_hcu_shared_moe_aliases", ()) if entry() is not None]
+                    for module in (src, dst):
+                        if all(peer is not module for peer in peers):
+                            peers.append(module)
+                    references = tuple(weakref.ref(module) for module in peers)
+                    for module in peers:
+                        module._hcu_shared_moe_aliases = references
                 dispatcher = getattr(dst, "dispatcher", None)
                 if dispatcher is not None:
                     dispatcher.set_quant_config(src.dispatcher.quant_config)

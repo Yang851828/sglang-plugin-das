@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 import tempfile
+import weakref
 from collections.abc import Mapping
 from unittest.mock import patch
 
@@ -288,6 +289,59 @@ class GlmLoopContractTests(unittest.TestCase):
         self.assertIs(layers[1].proj.weight_scale, layers[0].proj.weight_scale)
         self.assertIs(layers[1].self_attn.w_kc, layers[0].self_attn.w_kc)
         self.assertIs(layers[1].proj.quant_method.scale, layers[0].proj.quant_method.scale)
+
+    def test_lazy_aiter_shuffle_keeps_loop_weight_aliases(self):
+        from aiter.moe import MoeSolutionType
+        from hcu_sglang.layers.moe.aiter_w4a8 import (
+            _get_w8a8_weights_for_solution, get_aiter_w8a8_fp8_quant_info,
+            get_aiter_w8a8_int8_quant_info,
+        )
+
+        class Layer(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.self_attn = nn.Module()
+                self.self_attn.indexer = None
+                for name in ("w_kc", "w_vc", "w_scale", "w_scale_k", "w_scale_v"):
+                    setattr(self.self_attn, name, torch.ones(2))
+                self.self_attn.use_deep_gemm_bmm = False
+                self.mlp = nn.Module()
+                self.mlp.experts = nn.Module()
+                experts = self.mlp.experts
+                experts.quant_method = SimpleNamespace()
+                experts.w13_weight = nn.Parameter(torch.arange(128.).reshape(2, 8, 8), requires_grad=False)
+                experts.w2_weight = nn.Parameter(torch.arange(64.).reshape(2, 8, 4), requires_grad=False)
+                for name in ("w13_weight_scale", "w2_weight_scale", "w13_input_scale", "w2_input_scale"):
+                    setattr(experts, name, nn.Parameter(torch.ones(1), requires_grad=False))
+
+        for getter, prefix in ((get_aiter_w8a8_fp8_quant_info, "_aiter_w8a8_fp8"), (get_aiter_w8a8_int8_quant_info, "_aiter_w8a8_int8")):
+            for first in (0, 2):
+                with self.subTest(mode=prefix, first=first):
+                    layers = nn.ModuleList([Layer(), Layer(), Layer()])
+                    for index in (1, 2):
+                        alias_module_parameters(layers[index], layers[0])
+                    shared = GlmLoopSharedSlots(layers, SimpleNamespace(alias_pairs=((1, 0), (2, 0))))
+                    shared.snapshot_sources()
+                    shared.rebind()
+                    experts = [layer.mlp.experts for layer in layers]
+                    old_weight = weakref.ref(experts[0].w13_weight)
+                    expected = experts[0].w13_weight.detach().flip(-1).clone()
+                    config = SimpleNamespace(solution_type=MoeSolutionType.MOE_C, need_shuffle=True)
+                    with patch("aiter.ops.shuffle.moe_layout_shuffle_gemm2", side_effect=lambda tensor: tensor.flip(-1).contiguous()) as shuffle:
+                        info = getter(experts[first])
+                        w13, w2 = _get_w8a8_weights_for_solution(info, config)
+                        for expert in experts:
+                            self.assertIs(expert.w13_weight, w13)
+                            self.assertIs(expert.w2_weight, w2)
+                            self.assertTrue(getattr(expert, prefix + "_moe_c_weight_layout"))
+                            other = getter(expert)
+                            self.assertIs(_get_w8a8_weights_for_solution(other, config)[0], w13)
+                            with self.assertRaisesRegex(RuntimeError, "already shuffled"):
+                                _get_w8a8_weights_for_solution(other, SimpleNamespace(solution_type=MoeSolutionType.TRITON, need_shuffle=False))
+                        self.assertEqual(shuffle.call_count, 2)
+                        shuffle.reset_mock()
+                    torch.testing.assert_close(w13, expected, rtol=0, atol=0)
+                    self.assertIsNone(old_weight())
 
     def test_window_uses_token_positions_and_request_ownership(self):
         table = torch.arange(1, 601, dtype=torch.int32).reshape(2, 300)
