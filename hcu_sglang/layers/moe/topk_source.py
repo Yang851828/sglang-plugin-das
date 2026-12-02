@@ -45,6 +45,8 @@ if TYPE_CHECKING:
 
 from sglang.srt.runtime_context import (
     get_exec,
+    get_flags,
+    get_model,
     get_forward,
     get_lora,
     get_parallel,
@@ -665,7 +667,7 @@ class TopK(N.TopK):
         topk_group: Optional[int] = None,
         num_expert_group: Optional[int] = None,
         renormalize: bool = True,
-        num_fused_shared_experts: int = 0,
+        num_fused_shared_experts: Optional[int] = None,
         custom_routing_function: Optional[Callable] = None,
         scoring_func: str = "softmax",
         correction_bias: Optional[torch.Tensor] = None,
@@ -678,6 +680,7 @@ class TopK(N.TopK):
         allow_routed_experts_capture: bool = True,
         sqrtsoftplus_log1p: bool = False,
         fused_gate_packed_ids: bool = False,
+        is_draft: Optional[bool] = None,
     ):
         # NOTE: scoring_func is not used for now, but we keep it for future use
         # see https://github.com/sgl-project/sglang/pull/4505 for more details
@@ -687,10 +690,15 @@ class TopK(N.TopK):
             assert num_expert_group is not None and topk_group is not None
 
         self.layer_id = layer_id
-
-        self.enable_waterfill = (
-            num_fused_shared_experts > 0 and get_exec().moe.enable_waterfill
-        )
+        self.is_draft = get_flags().moe.in_speculative_scope if is_draft is None else is_draft
+        self._runner_backend_bound = False
+        shared_experts = get_model().shared_experts
+        if num_fused_shared_experts is not None:
+            if num_fused_shared_experts != shared_experts.num_fused_shared_experts:
+                raise ValueError("Legacy TopK shared-expert count differs from the resolved model layout")
+            top_k -= num_fused_shared_experts
+        top_k += shared_experts.num_shared_topk_slots
+        self.enable_waterfill = shared_experts.use_waterfill
         if _simulated_expert_balance:
             if get_exec().moe.ep_num_redundant_experts != 0:
                 raise ValueError(
@@ -705,8 +713,6 @@ class TopK(N.TopK):
         self.waterfill_balancer = None
         if self.enable_waterfill:
             # TODO(ch-wan): Refactor shared-expert fusion and routed TopK fusion.
-            top_k -= num_fused_shared_experts
-            num_fused_shared_experts = 0
             output_format = TopKOutputFormat.STANDARD
 
         # Under the flashinfer_mxfp4 backend, fp4-expert ckpts take STANDARD
@@ -718,7 +724,8 @@ class TopK(N.TopK):
             renormalize=renormalize,
             topk_group=topk_group,
             num_expert_group=num_expert_group,
-            num_fused_shared_experts=num_fused_shared_experts,
+            shared_experts=shared_experts,
+            layer_id=layer_id,
             custom_routing_function=custom_routing_function,
             correction_bias=correction_bias,
             routed_scaling_factor=routed_scaling_factor,
@@ -728,7 +735,7 @@ class TopK(N.TopK):
             scoring_func=scoring_func,
             sqrtsoftplus_log1p=sqrtsoftplus_log1p,
             fused_gate_packed_ids=fused_gate_packed_ids,
-            allow_routed_experts_capture=allow_routed_experts_capture,
+            allow_routed_experts_capture=allow_routed_experts_capture and not self.is_draft,
         )
 
     def _apply_waterfill(self, topk_output: TopKOutput, num_tokens: int) -> TopKOutput:
@@ -954,7 +961,7 @@ class TopK(N.TopK):
                         device=device,
                     )
                 )
-        topk = self.topk_config.top_k - self.topk_config.num_fused_shared_experts
+        topk = self.topk_config.top_k - self.topk_config.num_shared_topk_slots
         with use_symmetric_memory(
             get_parallel().tp_group, disabled=not is_allocation_symmetric()
         ):
@@ -963,8 +970,8 @@ class TopK(N.TopK):
         # FIXME: router_logits should be of size (0, num_experts)
         router_logits = torch.empty((0, topk), dtype=torch.float32, device=device)
         topk_output = StandardTopKOutput(topk_weights, topk_ids, router_logits)
-        if has_per_rank_fused_shared_slots(self.topk_config.num_fused_shared_experts):
-            n = self.topk_config.num_fused_shared_experts
+        if has_per_rank_fused_shared_slots(self.topk_config.num_shared_topk_slots):
+            n = self.topk_config.num_shared_topk_slots
             topk_output = topk_output._replace(
                 topk_ids=topk_output.topk_ids.new_empty(
                     (0, topk_output.topk_ids.shape[-1] + n)
@@ -2620,7 +2627,7 @@ def _post_process_topk_ids(
     expert_location_dispatch_info: Optional[ExpertLocationDispatchInfo] = None,
     padded_rows_masked: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    num_fused_shared_experts = topk_config.num_fused_shared_experts
+    num_fused_shared_experts = topk_config.num_shared_topk_slots
     use_per_rank_shared_slots = has_per_rank_fused_shared_slots(
         num_fused_shared_experts
     )
@@ -2938,7 +2945,7 @@ def select_experts(
     topk_group = topk_config.topk_group
     num_expert_group = topk_config.num_expert_group
     renormalize = topk_config.renormalize
-    num_fused_shared_experts = topk_config.num_fused_shared_experts
+    num_fused_shared_experts = topk_config.num_shared_topk_slots
     custom_routing_function = topk_config.custom_routing_function
     correction_bias = (
         topk_config.correction_bias
@@ -3412,7 +3419,7 @@ def precomputed_topk_postprocess_is_noop(
     """
     return (
         _is_cuda
-        and topk_config.num_fused_shared_experts == 0
+        and topk_config.num_shared_topk_slots == 0
         and num_token_non_padded is None
         and expert_location_dispatch_info is None
         and not envs.SGLANG_SIMULATE_UNIFORM_EXPERTS.get()

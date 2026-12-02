@@ -647,65 +647,10 @@ class ScheduleBatch(_NativeScheduleBatch):
 
 
     def copy(self):
-        # Only contain fields that will be used by process_batch_result.
-        # Shallow-copy the reqs list as a defensive snapshot. filter_batch and
-        # merge_batch historically mutated the list in place; they now rebind
-        # new lists, but the slice stays so this snapshot never aliases the
-        # original.
-        return SB.ScheduleBatch(
-            reqs=self.reqs[:],
-            extend_lens=self.extend_lens,
-            prefix_lens=self.prefix_lens,
-            req_to_token_pool=self.req_to_token_pool,
-            req_pool_indices=self.req_pool_indices,
-            req_pool_indices_cpu=self.req_pool_indices_cpu,
-            model_config=self.model_config,
-            forward_mode=self.forward_mode,
-            out_cache_loc=self.out_cache_loc,
-            return_logprob=self.return_logprob,
-            has_grammar=self.has_grammar,
-            return_hidden_states=self.return_hidden_states,
-            return_hidden_states_mode=self.return_hidden_states_mode,
-            decoding_reqs=self.decoding_reqs,
-            spec_algorithm=self.spec_algorithm,
-            spec_info=self.spec_info,
-            dp_spec_prefill_coordination_metadata=self.dp_spec_prefill_coordination_metadata,
-            dp_spec_prefill_coordination_applied=self.dp_spec_prefill_coordination_applied,
-            global_num_tokens=self.global_num_tokens,
-            dp_pure_prefill=self.dp_pure_prefill,
-            global_num_tokens_for_logprob=self.global_num_tokens_for_logprob,
-            can_run_decode_cuda_graph=self.can_run_decode_cuda_graph,
-            can_run_dp_draft_cuda_graph=self.can_run_dp_draft_cuda_graph,
-            can_run_dp_prefill_cuda_graph=self.can_run_dp_prefill_cuda_graph,
-            dp_prefill_cuda_graph_max_prefix_len=self.dp_prefill_cuda_graph_max_prefix_len,
-            global_cp_num_tokens=self.global_cp_num_tokens,
-            is_extend_in_batch=self.is_extend_in_batch,
-            is_prefill_only=self.is_prefill_only,
-            seq_lens_cpu=self.seq_lens_cpu,
-            enable_overlap=self.enable_overlap,
-            mamba_track_indices=self.mamba_track_indices,
-            mamba_track_buffer_indices=self.mamba_track_buffer_indices,
-            mamba_track_mask=self.mamba_track_mask,
-            mamba_track_seqlens=self.mamba_track_seqlens,
-            mamba_track_seqlens_cpu=self.mamba_track_seqlens_cpu,
-            mamba_prefill_track_mask_cpu=self.mamba_prefill_track_mask_cpu,
-            mamba_track_mask_cpu=self.mamba_track_mask_cpu,
-            mamba_track_mask_next_cpu=self.mamba_track_mask_next_cpu,
-            mamba_decode_batch_idx_cpu=self.mamba_decode_batch_idx_cpu,
-            mamba_lazy_spec_track_positions_cpu=self.mamba_lazy_spec_track_positions_cpu,
-            dp_cooperation_info=self.dp_cooperation_info,
-            dp_balance_stats=self.dp_balance_stats,
-            prefill_stats=self.prefill_stats,
-            fpm_start_time=self.fpm_start_time,
-            forward_iter=self.forward_iter,
-            launch_ts=self.launch_ts,
-            after_idle_gap=self.after_idle_gap,
-            split_prefill_start=self.split_prefill_start,
-            extend_num_tokens=self.extend_num_tokens,
-        )
-
-
-
+        copied = super().copy()
+        copied.dp_pure_prefill = self.dp_pure_prefill
+        copied.global_cp_num_tokens = self.global_cp_num_tokens
+        return copied
 
     def maybe_evict_swa(self):
         if self.tree_cache.supports_swa():

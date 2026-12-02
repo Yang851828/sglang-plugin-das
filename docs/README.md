@@ -66,6 +66,7 @@ flowchart TB
 | [V3 实践](v3-runtime-validation.md) | 指定源码/容器上的输出、问题和可复现验证 | 运行本次或相同 profile | 源码/接口/实际结果变化 |
 | [版本升级与发版](upgrading.md) | 升级工作流、Skill 调用、补丁处置与验收 | 指定官方目标升级或发布交付 | 升级流程或验收契约变化 |
 | [SGLang 0.5.23 兼容候选](sglang-0523-compatibility.md) | 分支迁移、legacy 计划 ABI、加载与数学验证边界 | 维护 0.5.23 适配分支 | 接口、产物或验证结果变化 |
+| [GLM5.4 HCU 接入](glm54-hcu-adaptation.md) | LoopLM 配置、共享参数、双 KV bank 与小规模验证 | 维护 GLM5.4 适配 | 模型/缓存/加载/验证范围变化 |
 | [vLLM Skill 迁移](vllm-skill-migration.md) | 方法取舍、SGLang 改写和新增升级发版入口 | 升级/发版、维护来源与能力边界 | 来源或方法迁入变化 |
 | [交付记录](delivery-validation.md) | 按版本保存范围、命令和验证结果 | 核对本次完成情况 | 一次交付实际完成后 |
 | [等价性验证报告](equivalence-validation-report.md) | A/B 逻辑、数值与性能一致性结论、结论边界与未验证项 | 交付验收、复核迁移等价性 | 精度/性能结论或验证范围变化 |

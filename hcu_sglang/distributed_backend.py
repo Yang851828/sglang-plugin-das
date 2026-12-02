@@ -346,9 +346,6 @@ def coordinator_init(
     from sglang.srt.distributed.device_communicators.hpu_communicator import (
         HpuCommunicator,
     )
-    from sglang.srt.distributed.device_communicators.npu_communicator import (
-        NpuCommunicator,
-    )
     from sglang.srt.distributed.device_communicators.xpu_communicator import (
         XpuCommunicator,
     )
@@ -361,8 +358,11 @@ def coordinator_init(
     if use_xpu_communicator and self.world_size > 1:
         self.xpu_communicator = XpuCommunicator(group=self.device_group)
 
-    self.npu_communicator: P.Optional[NpuCommunicator] = None
+    self.npu_communicator = None
     if use_npu_communicator and self.world_size > 1:
+        from sglang.srt.distributed.device_communicators.npu_communicator import (
+            NpuCommunicator,
+        )
         self.npu_communicator = NpuCommunicator(group=self.device_group)
 
     # Create message queue

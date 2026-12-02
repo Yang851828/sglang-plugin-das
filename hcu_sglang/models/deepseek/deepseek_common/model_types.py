@@ -13,4 +13,6 @@ def is_glm5_next_hcu(config) -> bool:
         "glm5v_next",
         "glm5next_text",
         "glm5_next_text",
+        "glm_loop",
+        "glm_loop_text",
     )

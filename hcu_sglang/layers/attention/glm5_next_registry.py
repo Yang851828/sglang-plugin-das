@@ -16,6 +16,10 @@ logger = logging.getLogger(__name__)
 
 
 def around_create_dsa_backend(original, runner):
+    from hcu_sglang.models.glm_loop.config import is_glm_loop_config
+    if is_glm_loop_config(runner.model_config.hf_config):
+        from hcu_sglang.models.glm_loop.backend import GlmLoopSparseAttnBackend
+        return GlmLoopSparseAttnBackend(runner)
     if is_glm5_next_hcu(runner.model_config.hf_config):
         from hcu_sglang.layers.attention.glm5_next.dsa_backend import (
             NativeSparseAttnBackend,

@@ -1037,13 +1037,7 @@ class ModelNextModel(nn.Module):
 
         self.layers, self.start_layer, self.end_layer = make_layers(
             config.num_hidden_layers,
-            lambda idx, prefix: ModelNextDecoderLayer(
-                config=config,
-                layer_id=idx,
-                quant_config=quant_config,
-                prefix=prefix,
-                alt_stream=self.alt_stream,
-            ),
+            lambda idx, prefix: self._build_layer(idx, prefix, quant_config),
             pp_rank=self.pp_group.rank_in_group,
             pp_size=self.pp_group.world_size,
             prefix=add_prefix("layers", prefix),
@@ -1143,6 +1137,15 @@ class ModelNextModel(nn.Module):
             self.enable_a2a_moe = True
         else:
             self.enable_a2a_moe = False
+
+    def _build_layer(self, idx, prefix, quant_config):
+        return ModelNextDecoderLayer(
+            config=self.config,
+            layer_id=idx,
+            quant_config=quant_config,
+            prefix=prefix,
+            alt_stream=self.alt_stream,
+        )
 
     def get_input_embeddings(self) -> torch.Tensor:
         return self.embed_tokens
@@ -1364,8 +1367,8 @@ class ModelNextForCausalLM(nn.Module):
         self.quant_config = quant_config
         self.determine_num_fused_shared_experts()
         self.use_dsa = is_deepseek_dsa(config)
-        self.model = ModelNextModel(
-            config, quant_config, prefix=add_prefix("model", prefix)
+        self.model = self._build_model(
+            config, quant_config, add_prefix("model", prefix)
         )
         if self.pp_group.is_last_rank:
             if self.pp_group.world_size == 1 and config.tie_word_embeddings:
@@ -1442,6 +1445,9 @@ class ModelNextForCausalLM(nn.Module):
             )
         else:
             return hidden_states
+
+    def _build_model(self, config, quant_config, prefix):
+        return ModelNextModel(config, quant_config, prefix=prefix)
 
     @property
     def start_layer(self):

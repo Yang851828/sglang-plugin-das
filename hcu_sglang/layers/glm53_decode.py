@@ -559,7 +559,9 @@ def around_radix_forward(
     return original(layer, q, k, v, batch, save_kv_cache, *args, **kwargs)
 
 
-def around_lm_head(original, processor, hidden_states, lm_head, embedding_bias=None):
+def around_lm_head(original, processor, hidden_states, lm_head, embedding_bias=None, *, out=None):
+    if out is not None:
+        return original(processor, hidden_states, lm_head, embedding_bias, out=out)
     from sglang.srt.layers.logits_processor import (
         should_apply_lm_head_quant_method,
         use_intel_amx_backend,

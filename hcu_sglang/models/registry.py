@@ -4,6 +4,11 @@
 from __future__ import annotations
 
 _FAMILIES = {
+    "glm_loop": (
+        "hcu_sglang.models.glm_loop.entries",
+        "hcu_sglang.models.glm_loop.",
+        frozenset({"GlmLoopForConditionalGeneration"}),
+    ),
     "muse_spark": (
         "hcu_sglang.models.muse_spark.entries",
         "hcu_sglang.models.muse_spark.",

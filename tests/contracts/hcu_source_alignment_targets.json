@@ -837,6 +837,8 @@
   "profile": "fixed official, HCU default registration; not whole-model equivalence",
   "source_sha": "15c7204b7a3b6edaa222cff80018d8e5f2b2ad0e",
   "versioned_contracts": {
-    "0.5.23": "hcu_sglang_0523_targets.json"
+    "0.5.23": "hcu_sglang_glm_loop_targets.json",
+    "0.5.23+compat_only": "hcu_sglang_0523_targets.json",
+    "0.5.23+glm_loop": "hcu_sglang_glm_loop_targets.json"
   }
 }

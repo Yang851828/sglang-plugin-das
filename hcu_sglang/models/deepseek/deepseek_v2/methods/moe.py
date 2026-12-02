@@ -27,6 +27,9 @@ from hcu_sglang.models.deepseek.deepseek_v2 import constants as C
 from sglang.srt import utils as U
 from hcu_sglang.models.deepseek.deepseek_v2.methods import moe_graph as G
 import sglang.srt.models.deepseek_v2 as N0
+from sglang.srt.layers.moe.utils import is_shared_experts_fusion_disabled
+from sglang.srt.layers.moe.topk import BypassedTopKOutput
+from sglang.srt.eplb.expert_location_dispatch import ExpertLocationDispatchInfo
 
 
 _logger = logging.getLogger(__name__)
@@ -59,7 +62,7 @@ def __init__(
     n_shared_experts = (
         0 if config.n_shared_experts is None else int(config.n_shared_experts)
     )
-    _fusion_disabled = N0.is_shared_experts_fusion_disabled()
+    _fusion_disabled = is_shared_experts_fusion_disabled()
 
     # num_fused_shared_experts drives weight remapping in deepseek_weight_loader:
     # mlp.shared_experts → mlp.experts.256 when > 0.
@@ -207,6 +210,10 @@ def __init__(
                 ),
             )
         self.topk = N0.TopK(**topk_kwargs)
+        self.topk.bind_runner_backend(
+            self.experts.runner_backend,
+            routing_method_type=self.experts.routing_method_type,
+        )
 
     self.shared_experts_is_int8 = False
     self.shared_experts_is_fp8 = False
@@ -552,7 +559,7 @@ def forward_normal(
     ):
         return self.forward_cpu(hidden_states)
     dispatch_info = (
-        N0.ExpertLocationDispatchInfo.init_new(layer_id=self.layer_id)
+        ExpertLocationDispatchInfo.init_new(layer_id=self.layer_id)
         if N0.get_exec().moe.enable_eplb and not self.is_nextn
         else None
     )
@@ -815,7 +822,7 @@ def forward_deepep(
                 router_logits,
                 num_token_non_padded=forward_batch.moe_num_token_non_padded(),
                 expert_location_dispatch_info=(
-                    N0.ExpertLocationDispatchInfo.init_new(
+                    ExpertLocationDispatchInfo.init_new(
                         layer_id=self.layer_id,
                     )
                     if not self.is_nextn
@@ -1066,7 +1073,7 @@ def forward_normal_dual_stream(
         hidden_states.shape[0] > 0 and self.num_fused_shared_experts == 0
     )
     dispatch_info = (
-        N0.ExpertLocationDispatchInfo.init_new(layer_id=self.layer_id)
+        ExpertLocationDispatchInfo.init_new(layer_id=self.layer_id)
         if N0.get_exec().moe.enable_eplb and not self.is_nextn
         else None
     )
@@ -1083,7 +1090,7 @@ def forward_normal_dual_stream(
         router_logits = self.gate(hidden_states, gemm_output_zero_allocator)
         router_logits_partials = None
     if use_flashinfer_trtllm_bypass:
-        topk_output = N0.BypassedTopKOutput(
+        topk_output = BypassedTopKOutput(
             hidden_states=hidden_states,
             router_logits=router_logits,
             topk_config=self.topk.topk_config,

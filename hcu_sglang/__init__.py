@@ -97,6 +97,8 @@ def register() -> None:
     configs.register_hooks()
     from hcu_sglang import configs_mamba
     configs_mamba.register_hooks()
+    from hcu_sglang.models.glm_loop import integration as glm_loop_integration
+    glm_loop_integration.register_hooks()
     server_args.register()
     server_args_hooks.register()
     speculative_compat.register_hooks()

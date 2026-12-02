@@ -456,3 +456,17 @@ python3 tools/build_guide.py --check → Guide is up to date
 | 未完成范围 | Windows 方法工具全套 unittest 因符号链接用例和临时 Git 子进程问题未完成；完整模型、TP/PP/EP、准确率和性能未执行，adapter 已知接线告警未作完整模型验收 |
 
 原始证据在用户任务工作区 `$VALIDATION_ROOT`，含 `global-install/before`、`logs/global-install.log`、`global-result.json` 和 `logs/global-validate.log`。本轮不发布镜像，不将安装与加载结果标作模型服务 last-good。
+
+## 2026-12-02 GLM5.4 LoopLM 小规模接入
+
+基点为 plugin `28a27a7`、official `297e54fd`、adapter `cf9ca378`。新增 LoopLM config/registry、78→106 层位映射、参数共享/量化后重绑、damp gate、Top-K 配对及联合 softmax 双 KV bank。相关 0.5.23 wrapper 修复随同交付；official 与 adapter 无源码修改，许可和来源保存在模型模块的 `source.json`。
+
+本轮 wheel 为 `hcu-sglang-plugin==0.3.2.dev79`，3642521 字节，SHA-256 为 `50bc84bb67758fdf841a2eee9f0551b78e704c09fb7373ebd188e7d0e40da723`，依赖 `sglang==0.5.23`。1003 个运行时文件与候选源码、全局安装逐字节核对；本地 Windows 源码另做换行归一化比较。先备份旧 plugin，再仅替换 NMZ-16 指定容器的 plugin，其他软件包版本保持原值。
+
+源码与清空 PYTHONPATH 后的全局安装均完成 783/783 Hook 注册和 19 项组件回归，无失败、错误或跳过。覆盖真实 config/tokenizer、checkpoint 名称/shape、gate、共享权重后处理、窗口/请求归属、双 bank FP64 参考、HCU BF16/Graph、RoPE、真实层 26 的 Channel-FP8 投影片段及当前框架接口。
+
+缩小 Channel-FP8 checkpoint 包含 186 个 tensor、4 个物理层/6 个执行层位，使用真实 Top-K=2048、BF16 KV、TP1、text-only、关闭整模型 Graph。131 token 输入在冷缓存和命中 128 token 前缀后均生成 `[50,50,50]`，输出 logprob 完全一致，CPU trace 确认 6 次双 bank 调用。全局安装后清空 PYTHONPATH 重复同一生成/缓存/trace 验证也通过，详见 [专项记录](glm54-hcu-adaptation.md)。
+
+原生默认 Triton MoE 的 shared-memory 超限、LightOp 未覆盖小 shape，以及 Top-K=8 的冷/热缓存差异保留为失败证据。fixture 通过官方配置目录机制限定小 MoE tile，当前模型启动明确拒绝非 2048 Top-K；不将这些失败标为通过。L0、3 项兼容 CPU 用例、导览生成/快照检查通过；导览实际桌面/390px 窄屏、检索和页内导航已检查。
+
+完整 checkpoint 的加载、真实模型输出质量/性能、多卡、MTP、多模态、Hybrid SWA 容量优化仍未验收，用户明确要求稍后测。仅执行自查，不声称独立代码审查、正式 Flow 验收或其他模型服务已通过。共享仓库不纳入私有路径、凭证、原始 trace 或权重。

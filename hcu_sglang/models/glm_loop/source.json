@@ -1,0 +1,32 @@
+{
+  "source_patch": "sglang-glm-5.4-1129.patch",
+  "patch_sha256": "a15d6f017956a47341838a9b4c6e086d6854f4406a16f4c526887d22e1ed7b07",
+  "source_base": "d3bc4d8b0f63f0eee46bfa69e460073a00b04591",
+  "engine_base": "297e54fd105e974cdf401e5b4d20253a22c16f90",
+  "plugin_base": "28a27a7ec5ebe1baf79861ed2735f7f7a63aebb1",
+  "license": "Apache-2.0 as retained in source headers",
+  "adopted": {
+    "config.py": "python/sglang/srt/configs/glm_loop.py plus HCU layer-list fields",
+    "sharing.py": [
+      "GlmLoopSharedSlots",
+      "GlmLoopSlot",
+      "_cycle0_topk",
+      "_mirror_changed_attributes",
+      "_sync_mla_derived_tensors",
+      "_sync_moe_correction_bias",
+      "alias_module_parameters",
+      "blend_cycle_output",
+      "damp_beta",
+      "glm_loop_damp_gate_cycles",
+      "iter_glm_loop_nextn_weights",
+      "iter_glm_loop_weights",
+      "remap_glm_loop_weight_name"
+    ]
+  },
+  "excluded": "NVIDIA performance kernels, unrelated models and generic service changes are not imported; HCU execution is owned in model/backend modules",
+  "source_files": {
+    "configs/glm_loop.py": "37fa1b42fd7bd0e50a805f70bb474d980699d3968ea5f41a66c9ab41cc9f3e13",
+    "models/glm_loop.py": "c0bcf5111d5edbb1f609fc11620f82c488af8fd681d28c8676f4f79fd19e2f1f"
+  },
+  "adaptation": "Config and pure sharing/gate/name mapping functions retained from the supplied patch. HCU model/residual/registry/dual-bank execution use owned implementations; NVIDIA perf paths and full Hybrid SWA integration are excluded from this stage."
+}

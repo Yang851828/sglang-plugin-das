@@ -6181,3 +6181,13 @@ SGLang v0.5.22 基线为 `baa9bef`，adapter 为 `692a210`，plugin 基线为 `3
 迁移 DSA/DSV4 的真实 owner 和目标，旧压缩计划保留独立 ABI，旧 compressor 执行与源文件资源由插件自有模块维护；CPU/设备端计划分开处理。对已从 0.5.23 删除且无生产 consumer 的旧 Hook 做明确退役，保留插件内部实现。模型与 DSpark 改为从实际 owner 导入撤销的转导出符号。
 
 源码和 wheel 的完整 general plugin 入口均达到 777 registered / 777 applied，无注册 fatal 或缺失目标跳过；5 个具名回调已确认。C4/C128 decode 输出和状态、计划 copy、CPU/设备端 Prefill planner、Norm/RoPE Graph 的 4 项运行时测试通过，wheel 来源、依赖与 native 资源核对通过。与同一起点在 0.5.22 的 783 个目标逐项比较，差异为五个旧目标退役与一个沿用上游能力的既有 guard，映射后集合一致。L0、3 项定向 CPU 回归及导览生成检查通过；Windows 方法工具全套 unittest 未完成，边界单列记录。范围、来源、制品 SHA-256、命令及最终矩阵见 [0.5.23 兼容候选](sglang-0523-compatibility.md)。模型权重加载、完整服务、TP/PP/EP、准确率与性能未执行，不作为本轮加载结论。
+
+## 2026-12-02 GLM5.4 LoopLM 小规模适配
+
+新增插件自有 GLM Loop config、模型入口、checkpoint 层名映射、量化共享参数重绑、damp gate 和双 KV bank 正确性后端。来源补丁基线不同于当前 official 0.5.23，因此只迁入模型所需内容，来源哈希和许可见模块 `source.json`；official 与 adapter 不修改。共 78 个物理层扩展为 106 个执行层位，后轮复用首轮参数及对应 Top-K，独立 KV 层位读取首轮稀疏 bank 和本轮 128 因果窗口，通过联合 softmax 归一化。
+
+循环边界物化 residual，禁用该边界的延迟 FFN all-reduce；Channel-FP8 MLA 权重按输出通道 scale 直接解码 BF16，保持 FP8 投影原件，避免额外重数量化。量化后处理仅执行首轮 owner，随后重绑参数、buffer、量化方法状态、router correction bias 与 MLA 派生权重。使用现有 HCU 投影与 MoE 接线，不导入 NVIDIA 双 bank JIT 或补丁内其他模型优化。
+
+小模型执行暴露并修复已有 wrapper 对 0.5.23 的 NPU 导入、Indexer config、TopK SharedExpertsConfig/runner 绑定、KVConfigurator draft layout、缓存 gate/validator、RoPE FP32 缓存、LM-head out 和 ScheduleBatch 快照接口差异。缓存树与调度快照沿用当前原生实现，再扩展插件所需过滤/状态。新增针对各接口及数值/状态的回归，避免只凭注册数量判定模型可运行。
+
+具体验证、可重放命令、失败 MoE 配置与未验收范围统一见 [GLM5.4 接入记录](glm54-hcu-adaptation.md)。本轮用户明确完整 checkpoint 稍后测试；MTP、多模态、并行、Hybrid SWA 容量优化和性能未验收，不能据局部 Graph 或小型合成 checkpoint 宣称完整模型精度/吞吐通过。新分支基于已推送的 0.5.23 兼容提交 `28a27a7`，不改写历史合同；本次仅执行自查，未产生独立 reviewer 或正式 Flow 验收。

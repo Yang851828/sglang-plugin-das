@@ -216,6 +216,9 @@ class HcuRotaryFallback:
 
 
 def configure_glm_rope_cache(layer, config):
+    if getattr(config, "model_type", None) in ("glm_loop", "glm_loop_text") and getattr(layer, "_hcu_lightop_rope", None) is None:
+        layer.cos_sin_cache = layer.cos_sin_cache.float()
+        return
     layer.cos_sin_cache = layer.cos_sin_cache.to(dtype=layer.dtype)
     if (
         _glm53_fp8_model(config)

@@ -1046,7 +1046,7 @@ def forward_absorb_core(
         return output
 
     # Return topk_indices for the next layer when enabling index cache
-    if not self.next_skip_topk:
+    if not self.next_skip_topk and not getattr(self, "loop_return_topk", False):
         return output, None
     else:
         return output, topk_indices

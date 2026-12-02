@@ -380,8 +380,16 @@ class Indexer(MultiPlatformOp):
         prefix: str = "",
         quant_config: Optional[QuantizationConfig] = None,
         alt_stream: Optional[torch.cuda.Stream] = None,
+        config=None,
     ):
         super().__init__()
+        if config is not None and (
+            getattr(config, "index_k_norm_type", "layer") != "layer"
+            or getattr(config, "index_init_tokens", 0) != 0
+            or getattr(config, "index_local_tokens", 0) != 0
+        ):
+            raise ValueError("HCU GLM indexer requires LayerNorm and unrestricted Top-K selection")
+        self.config = config
         self.hidden_size = hidden_size
         # This source implementation owns its LightOp projection / rope path.
         self.use_dsa_indexer_fusion = False
