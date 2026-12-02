@@ -1,4 +1,6 @@
 from __future__ import annotations
+from sglang.srt.layers.moe.utils import is_shared_experts_fusion_disabled
+from sglang.srt.models.deepseek_v4 import _is_hip
 
 import types
 import dis

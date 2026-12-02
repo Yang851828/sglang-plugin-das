@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from sglang.kernels.ops.attention.dsa import index_buf_accessor
+from hcu_sglang.compat.dsa_index_cache import index_buf_accessor
 from sglang.srt.constants import GPU_MEMORY_TYPE_KV_CACHE
 
 from hcu_sglang.mem_cache.dsa_index_cache_mode import IndexKCacheMode

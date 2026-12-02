@@ -6158,3 +6158,26 @@ generation was not rerun, and the precision/transport limitations above remain.
 SGLang v0.5.22 基线为 `baa9bef`，adapter 为 `692a210`，plugin 基线为 `320be36`。在 HCU 的 Qwen3.5 MTP 构造后，已命中 CompressedTensors INT8 权重和激活配置的 `mtp.fc` 使用复制 Linear，沿用原来的参数名称与 loader，保留旧版 forward 的张量返回约定。排除、未匹配的层由原构造保留，上游已经使用其他 Linear 类型时跳过替换。
 
 在 gfx936 双卡 TP2、NEXTN 3/1/4、FP8 E5M2 KV 与 Decode Graph 下，用 Qwen3.6-27B Channel-INT8 checkpoint 验证。两 rank 的 INT8 权重为 `[5120, 10240]`，加载后 FP32 scale 与磁盘 BF16 scale 的 5120 个值逐元素相同。重放 16 条 4096 输入、10 输出的历史文档请求，草稿接受率为 **128/156（82.05%）**，历史未修复为 33/342（9.65%），历史加载时反量化修复为 124/162（76.54%）。三个文本生成冒烟用例均通过。定向构造回归覆盖 BF16 排除、未命中、非 HCU 与空输入。本次覆盖这批请求的实际生成，未做吞吐基准或其他 checkpoint 的完整服务测试。
+
+
+## 2026-11-30 SGLang 0.5.23 安装与插件兼容候选（未完成）
+
+本次固定 SGLang `297e54fd105e974cdf401e5b4d20253a22c16f90`、adapter `cf9ca3787ba5f916f00c7ab7f1ff93b519ed26b5`、plugin `e26ad625a233cb55f1b26a70e0320bd3be3db46f`。在原 DTK 26.10 / Python 3.12 容器构建 adapter 配套双 wheel、SGLang 完整 wheel（五个 Rust 扩展）和 plugin wheel，统一卸载旧包后离线安装。Torch、Triton、Transformers 沿用原环境。
+
+已执行安装版本和 entry point 检查；gfx938 上的原生 SiLU×Mul 小张量测试通过，最大绝对误差为 0，SGLang Rust TreeCore 扩展导入通过。测试仅使用物理卡 0，未启动模型服务。
+
+原始 plugin main 在 0.5.23 注册时因 DSA 旧模块路径失败。未提交候选在 `compat/` 集中处理模块搬迁、被移除的转导出和函数改名，保留已有符号及先前包装；同一规范模块对象供旧路径引用。P/D 的 `zmq` 改为直接导入依赖，DSA Hook 根据实际模块位置选择目标。临时别名应在消费者完成正式接口迁移或停止支持 0.5.22 后移除。
+
+候选源代码检查已推进到 DeepSeek-V4 注册，但仍因上游删除 `sglang.kernels.ops.attention.dsv4.compress_old` 失败；该接口涉及压缩执行逻辑，不能用近似命名函数替换或空实现制造通过。候选未重新打包安装，不构成已发布的 0.5.23 兼容支持。0.5.22 回归、DSA/DSV4 GPU 数学、Graph、TP、模型质量与性能均未验收。
+
+本次证据使用显式工作区变量 `$UPGRADE_ROOT`：`before/` 为旧包和清单，`wheels/` 为已安装产物，`logs/install.log` 与 `runtime-smoke.json` 为安装和原生测试结果，`logs/plugin-load*.log` 为原始及候选加载失败证据。用户提供的主工作区 `AGENTS.md` 保存实际路径。L0 在运行时闭包文件刷新后通过；完整模型和发版验收未通过，后续适配范围待确定。
+
+## 2026-12-02 SGLang 0.5.23 独立分支适配
+
+用户授权在 `compat/sglang-v0.5.23` 分支继续修改 plugin，保留此前候选。官方目标与 adapter/plugin 起点沿用上节固定 SHA，验证节点改为 NMZ-16。使用独立目录组合 wheel 和候选源码，保留容器的全局 0.5.22 安装。依赖声明更新为 `sglang==0.5.23`，候选版本线为 `0.3.2.dev78`。
+
+随后用户要求将容器全局替换到 0.5.23，并授权推送适配分支。已备份旧四包、统一卸载后离线安装经验证的 SGLang、adapter/kernel 与 plugin wheel，Torch/Triton/Transformers 版本不变；全局实际加载来源核验、777/777 Hook、5 个具名回调、4 项运行时回归、SiLU×Mul 小张量及 Rust TreeCore 扩展导入均通过。此阶段结果追加到同一 [0.5.23 兼容记录](sglang-0523-compatibility.md#容器全局升级2026-12-02)，不把先前隔离验证冒充全局安装结果。
+
+迁移 DSA/DSV4 的真实 owner 和目标，旧压缩计划保留独立 ABI，旧 compressor 执行与源文件资源由插件自有模块维护；CPU/设备端计划分开处理。对已从 0.5.23 删除且无生产 consumer 的旧 Hook 做明确退役，保留插件内部实现。模型与 DSpark 改为从实际 owner 导入撤销的转导出符号。
+
+源码和 wheel 的完整 general plugin 入口均达到 777 registered / 777 applied，无注册 fatal 或缺失目标跳过；5 个具名回调已确认。C4/C128 decode 输出和状态、计划 copy、CPU/设备端 Prefill planner、Norm/RoPE Graph 的 4 项运行时测试通过，wheel 来源、依赖与 native 资源核对通过。与同一起点在 0.5.22 的 783 个目标逐项比较，差异为五个旧目标退役与一个沿用上游能力的既有 guard，映射后集合一致。L0、3 项定向 CPU 回归及导览生成检查通过；Windows 方法工具全套 unittest 未完成，边界单列记录。范围、来源、制品 SHA-256、命令及最终矩阵见 [0.5.23 兼容候选](sglang-0523-compatibility.md)。模型权重加载、完整服务、TP/PP/EP、准确率与性能未执行，不作为本轮加载结论。

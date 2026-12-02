@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 from sglang.kernels.fused_op import BaseFusedOp
 from hcu_sglang.models.deepseek.current_v4.hcu_backend.attn import triton_create_paged_compress_data
-from sglang.kernels.ops.attention.dsv4.compress_old import CompressorDecodePlan, CompressorPrefillPlan, compress_forward, compress_fused_norm_rope_inplace
+from hcu_sglang.models.deepseek.current_v4.hcu_backend.legacy_compress import CompressorDecodePlan, CompressorPrefillPlan, compress_forward, compress_fused_norm_rope_inplace
 from hcu_sglang.models.deepseek.current_v4.hcu_backend.quant_k_cache import quant_to_nope_fp8_rope_bf16_pack_lightop, quant_to_nope_fp8_rope_bf16_pack_triton
 from hcu_sglang.models.deepseek.current_v4.hcu_backend.bf16_fp32 import linear_bf16_fp32
 from sglang.srt.configs.deepseek_v4 import DeepSeekV4Config
@@ -78,7 +78,7 @@ class CompressorBackendMixin:
         if _is_hip:
             if not is_paged:
                 raise NotImplementedError('HIP fused compressor expects paged metadata')
-            from sglang.kernels.ops.attention.dsv4.fused_compress_triton import hip_compress_forward, hip_compress_fused_norm_rope_hadamard_inplace, hip_compress_fused_norm_rope_inplace
+            from hcu_sglang.models.deepseek.current_v4.hcu_backend.legacy_compress_triton import hip_compress_forward, hip_compress_fused_norm_rope_hadamard_inplace, hip_compress_fused_norm_rope_inplace
             kv_compressed = hip_compress_forward(kv_score_buffer=kv_score_buffer, kv_score_input=kv_score_input, ape=ape, indices=indices, plan=plan, compress_ratio=compress_ratio, head_dim=head_dim, extra_data=extra_data)
             norm_eps = norm.variance_epsilon if hasattr(norm, 'variance_epsilon') else norm.eps
             if rotate:
@@ -183,7 +183,7 @@ def create_paged_compressor_data(compress_ratio: Literal[4, 128], *, is_prefill:
         if is_overlap:
             write_overlap_loc = get_raw_loc(write_positions - compress_ratio)
             extra_data = write_overlap_loc.view(-1, 1)
-        elif _is_hip:
+        elif _is_hip or _is_hcu:
             extra_data = get_raw_loc(write_positions - compress_ratio)
         else:
             extra_data = None

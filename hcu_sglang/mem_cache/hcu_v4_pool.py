@@ -29,16 +29,16 @@ from typing import (
 
 import torch
 
-from sglang.kernels.ops.attention.dsa import index_buf_accessor
-from sglang.kernels.ops.attention.dsv4 import (
+from hcu_sglang.compat.dsa_index_cache import index_buf_accessor
+from hcu_sglang.compat.dsv4_kv import (
+    NopeFp8RopeBf16Pack,
     clear_unaccepted_c128_draft_states,
+    index_buf_accessor as dsv4_index_buf_accessor,
+)
+from sglang.kernels.ops.attention.dsv4 import (
     fused_k_norm_rope_flashmla,
     fused_store_cache,
 )
-from sglang.kernels.ops.attention.dsv4 import (
-    index_buf_accessor as dsv4_index_buf_accessor,
-)
-from sglang.kernels.ops.attention.dsv4.index_buf_accessor import NopeFp8RopeBf16Pack
 from sglang.kernels.ops.attention.dsv4.kv_layout import (
     KVLayout,
     is_valid_kv_layout_pair,

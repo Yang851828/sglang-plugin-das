@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 import torch
 
-from sglang.kernels.ops.attention.dsa import index_buf_accessor
+from hcu_sglang.compat.dsa_index_cache import index_buf_accessor
 from hcu_sglang.mem_cache.dsa_index_cache_mode import (
     IndexKCacheMode,
     quantize_and_store_index_k_int8,

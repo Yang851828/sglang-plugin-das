@@ -1,0 +1,24 @@
+{
+  "source": "SGLang 0.5.22 package in fixed DTK container image",
+  "image_id": "sha256:5315a3569baa2b46b0e31e8a147e3e7378bfc6d46ea01554eea8c9c93f6ee68d",
+  "source_sha256": {
+    "kernels/ops/attention/dsv4/compress_old.py": "8717e962fe937958c68e44334ad5b81006adf93bd574a364a1c912ab603182ca",
+    "kernels/ops/attention/dsv4/fused_compress_triton.py": "4e17f79ed97e57f972f1fb37fbaa59e6160b66e0aaf2fb4806b9da19c04f7081",
+    "kernels/jit/csrc/deepseek_v4/c128.cuh": "5b9cd573814ad422b6ea74749bf85a6d7fb572a6c8d33b706255727318b71f1c",
+    "kernels/jit/csrc/deepseek_v4/c128_online.cuh": "56b7d8ea4c8fc3f155c0d6d40752c57b952aaa750538af39e0b6a1c2a74589d6",
+    "kernels/jit/csrc/deepseek_v4/common.cuh": "793ff2ce21920bb1a62531ae5355b58a69fafd6e476d9e1dac203cbc5e261ce6",
+    "kernels/jit/csrc/deepseek_v4/fused_norm_rope.cuh": "97f6bb13534724cde2658a88e7dd77df12273742d241252911a44222db9b3bf2",
+    "kernels/jit/csrc/deepseek_v4/c4.cuh": "16cbbc7075baeffe17067d92ca9ff2d7bb94be6812edcece91d1b5c29173054f",
+    "kernels/jit/include/sgl_kernel/deepseek_v4/compress.cuh": "fb90d430136a949651c6f56316bca5134e2e3366b6edbfa7dbeef858a4b09b46"
+  },
+  "target_official_sha": "297e54fd105e974cdf401e5b4d20253a22c16f90",
+  "license": "licenses/sglang-das.LICENSE",
+  "changes": [
+    "Own the retired legacy plan ABI independently of the 0.5.23 plan ABI",
+    "Keep original legacy compression and normalization kernels; route HCU to Triton",
+    "Resolve retained JIT sources within wheel resources with a separate cache namespace",
+    "Port the host planner to a CPU-only compilation unit",
+    "Port the legacy device planner to Triton with the original uint32[4] record and invalid sentinel contract"
+  ],
+  "validation_boundary": "See docs/sglang-0523-compatibility.md; not a full-model release"
+}

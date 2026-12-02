@@ -30,6 +30,10 @@ def register() -> None:
         register_hooks()
         return
 
+    from hcu_sglang.compat.sglang_0523 import install as install_sglang_compat
+
+    install_sglang_compat()
+
     from hcu_sglang import (
         batch_overlap,
         configs,

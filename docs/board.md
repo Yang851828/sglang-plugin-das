@@ -4,6 +4,8 @@
 
 ## 1. 当前阶段
 
+2026-12-02：`compat-0523-20261202` 的源码适配、wheel 和指定容器全局安装/加载阶段为 done，分支为 `compat/sglang-v0.5.23`，用户已授权推送。固定 official `297e54fd`、adapter `cf9ca378`、plugin 基点 `e26ad625`；777/777 Hook、5 个具名回调与定向数学/状态/Graph 回归通过。完整模型、并行组合、准确率与性能仍为 planned，需补齐 checkpoint、部署参数和验收负载。证据、临时复制实现退出条件及未测项见 [0.5.23 兼容记录](sglang-0523-compatibility.md)。
+
 V1 已建立方法、Skill、审计/回溯工具和 CPU 测试；V2 重整架构、文档组织、使用与协作规范。2026-10-28 起本仓同时维护 `hcu_sglang/`，迁入、提交与实际验证见 [开发迁移记录](hcu-sglang-development.md)；外部运行时 V3 的实现与指定 MiniMax TP4 验证已完成，见 [最终交付](hcu-sglang-development-202610.md#2026-10-26-8-最终交付与需求验收)。托管 CI、其他模型及 adapter 组合验收仍按独立任务推进。
 
 ## 2. 建设路线

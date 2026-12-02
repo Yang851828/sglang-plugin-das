@@ -60,12 +60,7 @@ def around_fused_norm_rope_inplace(
 def register_hooks() -> None:
     from sglang.srt.plugins.hook_registry import HookRegistry, HookType
 
-    target = "sglang.srt.layers.attention.dsv4.compress_hip"
-    HookRegistry.register(
-        f"{target}.fused_softmax_pool_triton",
-        around_fused_softmax_pool,
-        HookType.AROUND,
-    )
+    target = "sglang.kernels.ops.attention.dsv4.rope"
     HookRegistry.register(
         f"{target}.fused_norm_rope_inplace_triton",
         around_fused_norm_rope_inplace,

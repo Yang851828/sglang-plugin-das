@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 from typing import Any, Callable
 
 import torch
@@ -60,14 +61,21 @@ def before_set_k_and_s_triton(*args, **kwargs):
 
 def register_hooks() -> None:
     from sglang.srt.plugins.hook_registry import HookRegistry, HookType
+    from hcu_sglang.compat.dsa_index_cache import index_buf_accessor
+
+    quant_module = (
+        "sglang.kernels.ops.quantization.act_quant_tilelang"
+        if find_spec("sglang.kernels.ops.quantization.act_quant_tilelang") is not None
+        else "sglang.kernels.ops.attention.dsa.tilelang_kernel"
+    )
 
     HookRegistry.register(
-        "sglang.kernels.ops.attention.dsa.tilelang_kernel.act_quant",
+        f"{quant_module}.act_quant",
         around_tilelang_act_quant,
         HookType.AROUND,
     )
     HookRegistry.register(
-        "sglang.kernels.ops.attention.dsa.index_buf_accessor._set_k_and_s_triton",
+        f"{index_buf_accessor.__name__}._set_k_and_s_triton",
         before_set_k_and_s_triton,
         HookType.BEFORE,
     )

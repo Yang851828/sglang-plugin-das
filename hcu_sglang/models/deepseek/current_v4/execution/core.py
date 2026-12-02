@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
+import concurrent.futures
+from sglang.srt.layers.moe.utils import is_shared_experts_fusion_disabled
 from sglang.srt.models.deepseek_v4 import (
     Aligner,
     Backend,
@@ -60,7 +62,6 @@ from sglang.srt.models.deepseek_v4 import (
     bcg_deepseek_v4_exit_late_layer_tail,
     check_cuda_graph_backend,
     compile_in_capture_mode,
-    concurrent,
     deepseek_v2,
     default_weight_loader,
     dp_gather_replicate,
@@ -87,7 +88,6 @@ from sglang.srt.models.deepseek_v4 import (
     is_dp_attention_enabled,
     is_dsa_enable_prefill_cp,
     is_in_breakable_cuda_graph,
-    is_shared_experts_fusion_disabled,
     is_wint4afp8_or_wint4a16_config,
     late_layer_dp_counts,
     log_info_on_rank0,

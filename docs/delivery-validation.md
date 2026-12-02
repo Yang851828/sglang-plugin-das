@@ -441,3 +441,18 @@ python3 tools/build_guide.py --check → Guide is up to date
 ## 2026-11-21 MiniMax CP8EP8 Prefill 试验分支
 
 交付范围为 zigzag FlashMLA 合批和共享专家 early。新增 CPU 契约测试覆盖其参数传递、回退及流等待顺序。真实 HCU 算子、两节点 RSC 和 CPU/GPU trace 为分支整理前的原实验结果。合批关闭时使用原分段，完整推荐服务配方使用 split。硬件复验边界、开关与历史结果见[开发记录](hcu-sglang-development.md#2026-11-21-minimax-w4a8-两节点-cp8ep8-prefill-试验)。
+
+## 2026-12-02 SGLang 0.5.23 兼容分支与全局安装
+
+用户授权在 `compat/sglang-v0.5.23` 修改并推送 plugin，并将 NMZ-16 指定容器全局升级到 SGLang 0.5.23。固定版本、制品 SHA-256、接口迁移、复制实现来源与退出条件见 [兼容记录](sglang-0523-compatibility.md)。
+
+| 阶段 | 实际结果与边界 |
+| --- | --- |
+| 源码与 wheel 加载 | 777/777 Hook、5 个具名配置回调；基于同 plugin 起点的 0.5.22 合同逐项迁移，集合一致，无注册 fatal 或缺失目标跳过 |
+| 定向回归 | 3 项 CPU 用例通过；4 项运行时回归覆盖独立 ABI、C4/C128 输出/状态、CPU/设备端 Prefill 计划与 Norm/RoPE Graph 更新输入后的 replay |
+| 全局安装 | 先备份 11489 个旧包文件，统一卸载后离线安装四个 wheel；SGLang 0.5.23，Torch/Triton/Transformers 版本不变 |
+| 全局复验 | 四个组件从全局 site-packages 加载，777/777、5 个具名回调及 4 项回归通过；SiLU×Mul 最大绝对误差 9.5367431640625e-07，Rust TreeCore `.so` 导入通过 |
+| 静态与文档 | L0、差异空白和导览快照检查；桌面/390px 窄屏与搜索、导航、复制、历史交互已检查 |
+| 未完成范围 | Windows 方法工具全套 unittest 因符号链接用例和临时 Git 子进程问题未完成；完整模型、TP/PP/EP、准确率和性能未执行，adapter 已知接线告警未作完整模型验收 |
+
+原始证据在用户任务工作区 `$VALIDATION_ROOT`，含 `global-install/before`、`logs/global-install.log`、`global-result.json` 和 `logs/global-validate.log`。本轮不发布镜像，不将安装与加载结果标作模型服务 last-good。
