@@ -26,7 +26,8 @@
   "excluded": "NVIDIA performance kernels, unrelated models and generic service changes are not imported; HCU execution is owned in model/backend modules",
   "source_files": {
     "configs/glm_loop.py": "37fa1b42fd7bd0e50a805f70bb474d980699d3968ea5f41a66c9ab41cc9f3e13",
-    "models/glm_loop.py": "c0bcf5111d5edbb1f609fc11620f82c488af8fd681d28c8676f4f79fd19e2f1f"
+    "models/glm_loop.py": "c0bcf5111d5edbb1f609fc11620f82c488af8fd681d28c8676f4f79fd19e2f1f",
+    "models/glm_loop_nextn.py": "64cc93afc971a51ae7dd92a01f5cbb1fbff4aa917e6f389658d02043c5e8e3b3"
   },
-  "adaptation": "Config and pure sharing/gate/name mapping functions retained from the supplied patch. HCU model/residual/registry/dual-bank execution use owned implementations; NVIDIA perf paths and full Hybrid SWA integration are excluded from this stage."
+  "adaptation": "Config and pure sharing/gate/name mapping functions retained from the supplied patch. HCU model/residual/registry/dual-bank execution use owned implementations; NVIDIA perf paths and full Hybrid SWA integration are excluded from this stage. The HCU NextN entry uses the existing plugin draft decoder, physical-head remapping, native BF16 E/H norms and channel-FP8 MLA absorption. Linear EAGLE verify maps each candidate row to its request; NVIDIA query padding and small-M kernels are excluded."
 }

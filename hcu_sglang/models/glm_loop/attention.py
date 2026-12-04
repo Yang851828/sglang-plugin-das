@@ -42,6 +42,11 @@ def query_request_rows(forward_batch, rows, device):
         if requests.numel() != rows:
             raise ValueError("GLM Loop decode query/request rows differ")
         return requests.long()
+    if forward_batch.forward_mode.is_target_verify():
+        width = forward_batch.spec_info.draft_token_num
+        if width <= 0 or requests.numel() * width != rows:
+            raise ValueError("GLM Loop verify query/request rows differ")
+        return torch.repeat_interleave(requests, width, output_size=rows).long()
     lengths = getattr(forward_batch, "extend_seq_lens", None)
     if lengths is None:
         raise ValueError("GLM Loop extend requires per-request query lengths")

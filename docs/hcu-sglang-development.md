@@ -6237,3 +6237,21 @@ SGLang v0.5.22 基线为 `baa9bef`，adapter 为 `692a210`，plugin 基线为 `3
 启动示例改为安装包模式，使用通用容器挂载目录、1M 配置上限、8192 prefill、64 最大运行请求及 `tee` 日志。实际开发节点的 bench 脚本不随交付文档修改，服务保持用户要求的停止状态。部署文档主流程写源码编译安装，另给随附四个 wheel 的安装捷径；三仓分支、精确提交、制品哈希和新包实际检查结果保存在交付目录。
 
 已完成的 14 项通信组和 20 项 GLM 回归、完整 TP8 启动与部分固定子集结果按原始时间和源码身份保留，不记作新 wheel 本次验证。新版从本次提交的 archive 构建并做隔离检查；实际结果另以交付验证记录为准。本轮不重新启动模型服务、不执行后续评测，不将打包成功当成完整模型精度验收。导览 file: 预览此前被 URL 安全策略拒绝，桌面/窄屏截图仍未验收，不绕过该限制。
+
+## 2026-12-04 GLM5.4 线性 EAGLE MTP 接入
+
+用户要求适配 checkpoint 内的 MTP 并尝试启动服务。本轮以 `96861231` 和保留的用户脏输入为基线，在 plugin 内添加 NextN 模型、独立注册入口、draft 配置 Hook、物理第 78 号层权重和量化排除项映射，以及 target verify 的请求行展开。adapter、kernel、official SGLang 不修改；只允许同 checkpoint、单 draft head、topk=1 的线性 EAGLE，关闭投机参数使用原目标模型路径。
+
+提交候选范围为 `models/glm_loop/{integration,attention,nextn}.py`、`entries/nextn.py`、模型 registry、来源与 Hook 合同、MTP 回归和小模型 fixture；后续源码 review 与交付见本节末尾。原用户 CSV 和本地环境示例保持不动。先用隔离 candidate 完成回归与小模型有／无 MTP 对照，再校验共享源的基线哈希，备份后仅同步本次 6 个运行时与来源文件；未清理或覆盖其他已有改动。
+
+已先保存旧代码上的失败，再执行修复后的 26 项组件回归，全部通过且零跳过，包含公共 draft 配置／模型解析、权重／量化映射、verify 行与未来 KV 隔离、真实 Channel-FP8 投影、双 bank 数值和局部 Graph。小模型有／无 MTP 的两次 12-token 生成完全一致，真实 prefix hit=128；随机 draft 每次请求的 33 个候选均被拒绝。完整 TP8 已完成初始化与 9 个固定请求（含两个并发、真实 128-token prefix hit、多轮 MTP 和 SSE）验证；48-token 输出经历 19 轮 verify、接受 28 个 draft。主 KV 容量153856 token，draft 权重约2.12 GiB/卡。冒烟后曾保留服务，随后在 GSM8K 评测中按用户要求停止；完整精度、吞吐收益、整模型 Graph、PP/CP 与树形投机未验收。逐分支对齐清单和本轮结果见 [MTP 接入](glm54-hcu-adaptation.md#mtp-适配验证2026-12-04)，历史全模型结果不记作本次 MTP 验证。
+
+本轮 L0 与 Shell 语法检查通过。全库 Linux LF 快照测试492项、6 failures、27 skipped；6项为未改动来源文件的既有指纹/AST合同不一致，Windows/首次运输与准入失败日志也保留。新 entry 的源码检查修正为按 Python 语义解析相对导入，未放宽自有家族前缀检查；模型运行时代码未因此再次改动。导览截图仍受此前预览拒绝限制，未声明实际渲染通过。
+
+## 2026-12-04 GLM5.4 MTP review 与源码交付
+
+用户要求先 review、再 commit、push。本轮自查 `96861231` 之后的 MTP 工作区，保留原 CSV 与本地环境示例，不把它们加入提交。检查覆盖 draft 入口/配置/加载、量化名字映射、MLA 后处理、线性 verify 行序与 KV mask、CPU/组件/服务证据和启动脚本。推送目标是用户 fork 的现有 `feat/glm54-hcu`，不创建 PR、不重写远端历史、不构建 wheel。
+
+已确认的 P2 问题：原守卫只比较 checkpoint 路径，同一个仓库 ID 的不同 revision 仍可进入 draft 加载。按上游空 revision 默认 `main` 的行为补齐两侧比较；修复前 3 个反例被错误放行，修复后 4 个 CPU 用例通过，含已有实际配方 `None/main`、相同非默认 revision、无投机回退和旧有路径/分叉拒绝。为来源派生的 NextN 接线保留原版权许可头，执行主体的哈希仍与先前实测版本一致。文档同步中止状态与 GSM8K 部分结果：1016/1319，原生89.17%，仅千位逗号归一化95.37%，MTP接受率62.42%；其余47项未逐条复核，未完成303题。
+
+本轮不启动服务或申请 GPU，先前模型测试均标记为历史证据。Attention、权重加载和 KV 执行代码未变；新准入校验只做 CPU 回归。最终静态门禁、导览快照和实际 Git 结果保存在本轮私有 `review_delivery.md`，不以 commit/push 替代完整精度或性能验收。全库原有6项来源指纹/AST失败与导览截图未验收边界继续保留。

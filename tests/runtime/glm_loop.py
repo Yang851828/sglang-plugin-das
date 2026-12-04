@@ -107,7 +107,7 @@ class GlmLoopContractTests(unittest.TestCase):
         for name, value in (("pp_size", 2), ("attn_cp_size", 2), ("attn_dcp_size", 2),
                             ("enable_hisparse", True), ("enable_two_batch_overlap", True),
                             ("enable_prefill_cp", True), ("enable_dsa_cache_layer_split", True),
-                            ("speculative_algorithm", "EAGLE"), ("disaggregation_mode", "prefill"),
+                            ("speculative_algorithm", "EAGLE3"), ("disaggregation_mode", "prefill"),
                             ("kv_cache_dtype", "fp8_e4m3")):
             with self.subTest(option=name), patch.object(overrides, "resolving_view", return_value=SimpleNamespace(**{name: value})), patch.object(model_override_base, "model_config_of", return_value=config):
                 with self.assertRaisesRegex(ValueError, name):

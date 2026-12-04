@@ -8,7 +8,7 @@ from pathlib import Path
 import traceback
 
 
-def make_checkpoint(directory, quantized, index_topk=2048):
+def make_checkpoint(directory, quantized, index_topk=2048, include_nextn=False):
     import torch
     from safetensors.torch import save_file
 
@@ -92,6 +92,14 @@ def make_checkpoint(directory, quantized, index_topk=2048):
             linear(expert + ".gate_proj", 256, 128)
             linear(expert + ".up_proj", 256, 128)
             linear(expert + ".down_proj", 128, 256)
+    if include_nextn:
+        for name, tensor in list(tensors.items()):
+            if name.startswith("model.language_model.layers.3."):
+                tensors[name.replace("layers.3.", "layers.4.")] = tensor.clone()
+        root = "model.language_model.layers.4"
+        linear(root + ".eh_proj", 128, 256, False)
+        for name in ("enorm", "hnorm", "shared_head.norm"):
+            tensors[root + "." + name + ".weight"] = torch.ones(128, dtype=torch.bfloat16)
     (directory / "config.json").write_text(json.dumps(config, indent=2))
     save_file(tensors, directory / "model.safetensors")
     return {"tensors": len(tensors), "bytes": (directory / "model.safetensors").stat().st_size}
@@ -105,10 +113,12 @@ def main():
     parser.add_argument("--verify-dispatch", action="store_true")
     parser.add_argument("--index-topk", type=int, default=2048)
     parser.add_argument("--moe-backend", choices=["lightop", "triton", "aiter"], default="triton")
+    parser.add_argument("--mtp", action="store_true")
+    parser.add_argument("--reference-result", type=Path)
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint = args.output_dir / "checkpoint"
-    fixture = make_checkpoint(checkpoint, args.quantization == "channel-fp8", args.index_topk)
+    fixture = make_checkpoint(checkpoint, args.quantization == "channel-fp8", args.index_topk, include_nextn=True)
     result = {"synthetic_checkpoint": True, "quantization": args.quantization,
               "fixture": fixture, "physical_layers": 4, "effective_slots": 6,
               "full_checkpoint_quality_validated": False, "index_topk": args.index_topk}
@@ -128,6 +138,10 @@ def main():
     engine = None
     try:
         from sglang import Engine
+        speculative = dict(speculative_algorithm="EAGLE", speculative_draft_model_path=str(checkpoint),
+                           speculative_num_steps=3, speculative_eagle_topk=1,
+                           speculative_num_draft_tokens=4) if args.mtp else {}
+        result["speculative"] = speculative
         engine = Engine(
             model_path=str(checkpoint), dtype="bfloat16", tp_size=1,
             context_length=256, max_total_tokens=512, max_running_requests=4,
@@ -137,20 +151,26 @@ def main():
             skip_tokenizer_init=True,
             language_model_only=True, random_seed=31, log_level="warning",
             nccl_port=args.nccl_port,
+            **speculative,
         )
         prompt = ([3, 7, 4, 9, 11, 8, 14] * 19)[:131]
-        params = {"temperature": 0, "max_new_tokens": 3, "ignore_eos": True}
+        params = {"temperature": 0, "max_new_tokens": 12, "ignore_eos": True}
         responses = []
         for _ in range(2):
             responses.append(engine.generate(input_ids=prompt, sampling_params=params,
                                              return_logprob=True, logprob_start_len=len(prompt) - 1))
         result["responses"] = responses
-        assert len(responses[0]["output_ids"]) == 3
+        assert len(responses[0]["output_ids"]) == 12
         assert responses[0]["output_ids"] == responses[1]["output_ids"]
         for left, right in zip(responses[0]["meta_info"]["output_token_logprobs"],
                                responses[1]["meta_info"]["output_token_logprobs"]):
             assert abs(left[0] - right[0]) < 0.01, (left, right)
         assert responses[1]["meta_info"]["cached_tokens"] >= 128, responses[1]["meta_info"]
+        if args.reference_result:
+            reference = json.loads(args.reference_result.read_text())
+            for actual, expected in zip(responses, reference["responses"], strict=True):
+                assert actual["output_ids"] == expected["output_ids"], (actual, expected)
+            result["matches_reference_tokens"] = True
         if args.verify_dispatch:
             traces = args.output_dir.resolve() / "dispatch-trace"
             engine.flush_cache()

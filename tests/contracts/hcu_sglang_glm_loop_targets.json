@@ -1,7 +1,7 @@
 {
   "official_sha": "297e54fd105e974cdf401e5b4d20253a22c16f90",
   "plugin_base_sha": "e26ad625a233cb55f1b26a70e0320bd3be3db46f",
-  "profile": "SGLang 0.5.23 HCU default registration with GLM Loop model integration; full checkpoint validation pending",
+  "profile": "SGLang 0.5.23 HCU GLM Loop registration, including linear EAGLE draft head; validation scope is recorded separately",
   "expected_hook_targets": [
     "hcu_sglang.layers.attention.glm5_next.dsa_backend.NativeSparseAttnBackend.init_forward_metadata",
     "sglang.kernels.jit.utils.arch.get_default_target_flags",
@@ -785,7 +785,8 @@
     "sglang.srt.speculative.spec_utils.commit_mamba_states_after_verify",
     "sglang.srt.speculative.uno_utils.sample_uno_tree_target_tokens",
     "sglang.srt.utils.common.get_cuda_graph_batch_size_alignment",
-    "uvicorn.run"
+    "uvicorn.run",
+    "sglang.srt.configs.model_config.ModelConfig._config_draft_model"
   ],
   "named_resolution_hooks": [
     "handle_a2a_moe",
@@ -821,6 +822,7 @@
     "sglang.srt.model_loader.loader._modules_with_quant_method",
     "sglang.srt.model_loader.loader.DefaultModelLoader.postprocess_weights",
     "sglang.srt.models.deepseek_v2.DeepseekV2AttentionMLA.dispatch_attn_forward_method",
-    "sglang.srt.model_loader.utils.get_model_architecture"
+    "sglang.srt.model_loader.utils.get_model_architecture",
+    "sglang.srt.configs.model_config.ModelConfig._config_draft_model"
   ]
 }

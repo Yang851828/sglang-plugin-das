@@ -7,7 +7,7 @@ _FAMILIES = {
     "glm_loop": (
         "hcu_sglang.models.glm_loop.entries",
         "hcu_sglang.models.glm_loop.",
-        frozenset({"GlmLoopForConditionalGeneration"}),
+        frozenset({"GlmLoopForConditionalGeneration", "GlmLoopForConditionalGenerationNextN"}),
     ),
     "muse_spark": (
         "hcu_sglang.models.muse_spark.entries",

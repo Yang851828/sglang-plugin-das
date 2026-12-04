@@ -35,7 +35,11 @@ class OwnedModelSourceTests(unittest.TestCase):
                 for entry in (ROOT / package.replace(".", "/")).glob("*.py"):
                     tree = ast.parse(entry.read_text(), filename=str(entry))
                     imported = {
-                        alias.asname or alias.name: (node.module, alias.name)
+                        alias.asname or alias.name: (
+                            importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+                            if node.level else node.module,
+                            alias.name,
+                        )
                         for node in tree.body if isinstance(node, ast.ImportFrom)
                         for alias in node.names
                     }

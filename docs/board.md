@@ -4,6 +4,8 @@
 
 ## 1. 当前阶段
 
+2026-12-04：`glm54-mtp-20261204` 已完成 GLM5.4 线性 EAGLE MTP 的源码接入与固定配方冒烟。新增 draft 入口、物理 head 映射和 verify 请求行映射；26 项组件、小模型有／无 MTP 对照及完整 TP8 的 9 个请求通过。GSM8K按用户要求中止于1016/1319：原生89.17%、千位逗号归一化95.37%、MTP接受率62.42%，服务已停止。源码自查补齐同 checkpoint revision 校验，完整精度与性能仍待验证。实际边界见 [MTP 接入](glm54-hcu-adaptation.md#mtp-适配验证2026-12-04)。
+
 2026-12-02：`glm54-hcu-20261202` 在 `feat/glm54-hcu` 实施 GLM5.4 LoopLM 的 text-only、Channel-FP8 权重/BF16 KV 接入，19 项组件回归通过；匹配真实 Top-K=2048 的小型 Channel-FP8 checkpoint 完成生成、prefix reuse 与双 bank 调用 trace 验证，wheel 全局安装与同范围复验通过，本轮小规模接入阶段为 done。完整 checkpoint、多卡、MTP、多模态和性能仍为 planned。输入、源码范围、复现与最终结果见 [GLM5.4 HCU 接入](glm54-hcu-adaptation.md)。
 
 2026-12-02：`compat-0523-20261202` 的源码适配、wheel 和指定容器全局安装/加载阶段为 done，分支为 `compat/sglang-v0.5.23`，用户已授权推送。固定 official `297e54fd`、adapter `cf9ca378`、plugin 基点 `e26ad625`；777/777 Hook、5 个具名回调与定向数学/状态/Graph 回归通过。完整模型、并行组合、准确率与性能仍为 planned，需补齐 checkpoint、部署参数和验收负载。证据、临时复制实现退出条件及未测项见 [0.5.23 兼容记录](sglang-0523-compatibility.md)。

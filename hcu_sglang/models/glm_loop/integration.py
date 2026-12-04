@@ -5,6 +5,15 @@ from .config import GlmLoopConfig, GlmLoopTextConfig, GlmLoopVisionConfig, is_gl
 _RESOLUTION_REGISTERED = False
 
 
+def after_draft_model(result, model_config):
+    if not model_config.is_draft_model or not is_glm_loop_config(model_config.hf_config):
+        return result
+    model_config.hf_config.architectures = ["GlmLoopForConditionalGenerationNextN"]
+    model_config.hf_text_config.architectures = list(model_config.hf_config.architectures)
+    model_config.hf_text_config.num_nextn_predict_layers = 1
+    return result
+
+
 def after_is_dsa(result, config):
     return result or is_glm_loop_config(config)
 
@@ -72,8 +81,23 @@ def resolve_model(server_args, previous):
     for name in ("enable_hisparse", "enable_two_batch_overlap", "enable_prefill_cp", "enable_dsa_cache_layer_split"):
         if getattr(view, name, False):
             unsupported.append(name)
-    if getattr(view, "speculative_algorithm", None) is not None:
-        unsupported.append("speculative_algorithm (draft-head integration pending)")
+    algorithm = getattr(view, "speculative_algorithm", None)
+    if algorithm is not None:
+        if algorithm != "EAGLE":
+            unsupported.append("speculative_algorithm (requires EAGLE)")
+        if getattr(view, "speculative_eagle_topk", None) not in (None, 1):
+            unsupported.append("speculative_eagle_topk (requires a linear chain: 1)")
+        if (getattr(view, "speculative_draft_model_path", None) is None or
+                view.speculative_draft_model_path != getattr(view, "model_path", None)):
+            unsupported.append("speculative_draft_model_path (requires the target checkpoint)")
+        target_revision = getattr(view, "revision", None) or "main"
+        draft_revision = getattr(view, "speculative_draft_model_revision", None) or "main"
+        if draft_revision != target_revision:
+            unsupported.append("speculative_draft_model_revision (requires the target revision)")
+        if getattr(text, "num_nextn_predict_layers", 1) != 1:
+            unsupported.append("num_nextn_predict_layers (requires one head)")
+        if getattr(text, "index_share_for_mtp_iteration", False):
+            unsupported.append("index_share_for_mtp_iteration")
     if getattr(view, "disaggregation_mode", "null") != "null":
         unsupported.append("disaggregation_mode")
     if getattr(view, "kv_cache_dtype", "auto") not in ("auto", "bf16", "bfloat16"):
@@ -111,6 +135,7 @@ def register_hooks():
         ("sglang.srt.configs.model_config.is_deepseek_dsa", after_is_dsa, HookType.AFTER),
         ("sglang.srt.configs.model_config.is_glm_moe_dsa", after_is_dsa, HookType.AFTER),
         ("sglang.srt.configs.model_config.ModelConfig._derive_model_shapes", after_model_shapes, HookType.AFTER),
+        ("sglang.srt.configs.model_config.ModelConfig._config_draft_model", after_draft_model, HookType.AFTER),
         ("sglang.srt.model_loader.loader._modules_with_quant_method", around_quantized_modules, HookType.AROUND),
         ("sglang.srt.model_loader.loader.DefaultModelLoader.postprocess_weights", after_postprocess, HookType.AFTER),
         ("sglang.srt.models.deepseek_v2.DeepseekV2AttentionMLA.dispatch_attn_forward_method", around_attention_dispatch, HookType.AROUND),

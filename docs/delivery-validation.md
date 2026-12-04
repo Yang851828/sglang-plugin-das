@@ -470,3 +470,11 @@ python3 tools/build_guide.py --check → Guide is up to date
 原生默认 Triton MoE 的 shared-memory 超限、LightOp 未覆盖小 shape，以及 Top-K=8 的冷/热缓存差异保留为失败证据。fixture 通过官方配置目录机制限定小 MoE tile，当前模型启动明确拒绝非 2048 Top-K；不将这些失败标为通过。L0、3 项兼容 CPU 用例、导览生成/快照检查通过；导览实际桌面/390px 窄屏、检索和页内导航已检查。
 
 完整 checkpoint 的加载、真实模型输出质量/性能、多卡、MTP、多模态、Hybrid SWA 容量优化仍未验收，用户明确要求稍后测。仅执行自查，不声称独立代码审查、正式 Flow 验收或其他模型服务已通过。共享仓库不纳入私有路径、凭证、原始 trace 或权重。
+
+## 2026-12-04 GLM5.4 线性 MTP 源码交付
+
+交付为 plugin 源码接入、回归、启动示例和验证记录，使用用户 fork 的 `feat/glm54-hcu`；不创建PR、不发布新wheel。接口、shape、支持范围、历史测试与本轮review修复见 [GLM5.4 MTP](glm54-hcu-adaptation.md#mtp-适配验证2026-12-04)。本轮为自查，无独立reviewer或正式Flow验收。
+
+新增准入校验拒绝同路径不同revision，空值按上游默认main处理。4项CPU回归覆盖反例和已测试配方，不重新启动模型。先前26项组件、小模型有/无MTP、9项完整TP8请求与GSM8K中止结果按原版本保留；GSM8K完成1016/1319，原生89.17%、仅千位逗号归一化95.37%、MTP62.42%，不是完整测试集或全部提取差异已修正的结论。模型服务已停止。
+
+旧有全库6项来源指纹/AST失败不改写为通过；导览实际截图仍未验收。Git交付状态以实际提交和远端分支为准，私有证据不随源码提交。
